@@ -88,7 +88,7 @@ export default function RepositoryOverview() {
         }
 
         const response = await fetch(
-          `http://localhost:5000/api/repositories/${id}`
+          `http://localhost:5000/api/repositories/${id}`,
         );
 
         const data = await response.json();
@@ -114,7 +114,7 @@ export default function RepositoryOverview() {
       setFileError("");
 
       const response = await fetch(
-        `http://localhost:5000/api/files/repository/${id}`
+        `http://localhost:5000/api/files/repository/${id}`,
       );
 
       const data = await response.json();
@@ -134,7 +134,7 @@ export default function RepositoryOverview() {
   const fetchCommits = async () => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/commits/repository/${id}`
+        `http://localhost:5000/api/commits/repository/${id}`,
       );
 
       const data = await response.json();
@@ -219,10 +219,13 @@ export default function RepositoryOverview() {
   if (error) {
     return (
       <div className="repo-error-page">
-        <div className="repo-error-box">
+        <div className="repo-panel repo-error-box">
           <h2>Repository not found</h2>
           <p>{error}</p>
-          <button onClick={() => navigate("/dashboard")}>
+          <button
+            className="add-file-button"
+            onClick={() => navigate("/dashboard")}
+          >
             ← Back to Dashboard
           </button>
         </div>
@@ -287,7 +290,7 @@ export default function RepositoryOverview() {
       day: "2-digit",
       month: "short",
       year: "numeric",
-    }
+    },
   );
 
   return (
@@ -316,15 +319,11 @@ export default function RepositoryOverview() {
       <main className="repo-main">
         <div className="repo-breadcrumb">
           <button onClick={() => navigate("/dashboard")}>Workspace</button>
-
           <span>/</span>
-
           <button onClick={() => navigate("/dashboard")}>
             My Repositories
           </button>
-
           <span>/</span>
-
           <strong>{repository.name}</strong>
         </div>
 
@@ -381,28 +380,16 @@ export default function RepositoryOverview() {
               <span>Collaborators</span>
 
               <div className="avatar-group">
-                <div
-                  className="mini-avatar"
-                  style={{ background: "#6366f1" }}
-                >
-                  N
-                  <span className="online-indicator"></span>
+                <div className="mini-avatar" style={{ background: "#6366f1" }}>
+                  N<span className="online-indicator"></span>
                 </div>
 
-                <div
-                  className="mini-avatar"
-                  style={{ background: "#06b6d4" }}
-                >
-                  A
-                  <span className="online-indicator"></span>
+                <div className="mini-avatar" style={{ background: "#06b6d4" }}>
+                  A<span className="online-indicator"></span>
                 </div>
 
-                <div
-                  className="mini-avatar"
-                  style={{ background: "#ec4899" }}
-                >
-                  R
-                  <span className="online-indicator"></span>
+                <div className="mini-avatar" style={{ background: "#ec4899" }}>
+                  R<span className="online-indicator"></span>
                 </div>
               </div>
             </div>
@@ -442,14 +429,8 @@ export default function RepositoryOverview() {
                         x2="0%"
                         y2="100%"
                       >
-                        <stop
-                          offset="0%"
-                          stopColor="rgba(6, 182, 212, 0.35)"
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="rgba(6, 182, 212, 0)"
-                        />
+                        <stop offset="0%" stopColor="rgba(6, 182, 212, 0.35)" />
+                        <stop offset="100%" stopColor="rgba(6, 182, 212, 0)" />
                       </linearGradient>
                     </defs>
 
@@ -473,7 +454,6 @@ export default function RepositoryOverview() {
                       fill="#fff"
                       className="node-dot"
                     />
-
                     <circle
                       cx="200"
                       cy="50"
@@ -481,7 +461,6 @@ export default function RepositoryOverview() {
                       fill="#fff"
                       className="node-dot"
                     />
-
                     <circle
                       cx="400"
                       cy="30"
@@ -489,7 +468,6 @@ export default function RepositoryOverview() {
                       fill="#fff"
                       className="node-dot"
                     />
-
                     <circle
                       cx="500"
                       cy="75"
@@ -528,7 +506,6 @@ export default function RepositoryOverview() {
 
                   <div className="info-card">
                     <span>Created On</span>
-
                     <strong>{createdDate}</strong>
                   </div>
 
@@ -545,9 +522,7 @@ export default function RepositoryOverview() {
                           {languagePercentages.map((item, index) => (
                             <div
                               key={item.language}
-                              className={
-                                index % 2 === 0 ? "bar-js" : "bar-css"
-                              }
+                              className={index % 2 === 0 ? "bar-js" : "bar-css"}
                               style={{ width: `${item.percentage}%` }}
                             ></div>
                           ))}
@@ -573,20 +548,14 @@ export default function RepositoryOverview() {
                     <p>Recent commits in this repository.</p>
                   </div>
 
-                  <span className="commit-count">
-                    {commits.length} Commits
-                  </span>
+                  <span className="commit-count">{commits.length} Commits</span>
                 </div>
 
                 {commits.length === 0 ? (
                   <div className="empty-activity">
                     <div className="activity-icon">⚡</div>
-
                     <h3>No Commits Yet</h3>
-
-                    <p>
-                      Create your first commit to see commit history here.
-                    </p>
+                    <p>Create your first commit to see commit history here.</p>
                   </div>
                 ) : (
                   <div className="commit-history">
@@ -608,7 +577,7 @@ export default function RepositoryOverview() {
                             <span>
                               📅{" "}
                               {new Date(
-                                commit.createdAt || commit.updatedAt
+                                commit.createdAt || commit.updatedAt,
                               ).toLocaleDateString("en-IN", {
                                 day: "2-digit",
                                 month: "short",
@@ -689,7 +658,6 @@ export default function RepositoryOverview() {
                       <p>
                         Workspace initialized by <strong>Nishit</strong>
                       </p>
-
                       <small>Just now</small>
                     </div>
                   </div>
@@ -701,7 +669,6 @@ export default function RepositoryOverview() {
                       <p>
                         Branch <strong>main</strong> created
                       </p>
-
                       <small>{createdDate}</small>
                     </div>
                   </div>
@@ -728,7 +695,6 @@ export default function RepositoryOverview() {
                 <div className="health-checks">
                   <div className="health-check-item">
                     <span>{healthChecks.readme ? "✓" : "⚠"}</span>
-
                     <p>
                       {healthChecks.readme
                         ? "README added"
@@ -738,7 +704,6 @@ export default function RepositoryOverview() {
 
                   <div className="health-check-item">
                     <span>{healthChecks.description ? "✓" : "⚠"}</span>
-
                     <p>
                       {healthChecks.description
                         ? "Description added"
@@ -748,7 +713,6 @@ export default function RepositoryOverview() {
 
                   <div className="health-check-item">
                     <span>{healthChecks.activity ? "✓" : "⚠"}</span>
-
                     <p>
                       {healthChecks.activity
                         ? "Repository is active"
@@ -766,15 +730,6 @@ export default function RepositoryOverview() {
                     ))}
                   </div>
                 )}
-
-                <div className="health-progress">
-                  <div
-                    className="health-fill"
-                    style={{
-                      width: files.length > 0 ? "85%" : "40%",
-                    }}
-                  ></div>
-                </div>
               </div>
             </aside>
           </section>
@@ -786,10 +741,7 @@ export default function RepositoryOverview() {
               <div className="files-header">
                 <div>
                   <h2>Files</h2>
-
-                  <p>
-                    Manage files and source code in this repository.
-                  </p>
+                  <p>Manage files and source code in this repository.</p>
                 </div>
 
                 <button
@@ -804,10 +756,7 @@ export default function RepositoryOverview() {
                 </button>
               </div>
 
-              {fileMessage && (
-                <div className="file-success">{fileMessage}</div>
-              )}
-
+              {fileMessage && <div className="file-success">{fileMessage}</div>}
               {fileError && <div className="file-error">{fileError}</div>}
 
               {showAddFile && (
@@ -817,7 +766,6 @@ export default function RepositoryOverview() {
                   <div className="form-grid">
                     <div>
                       <label>File Name</label>
-
                       <input
                         type="text"
                         placeholder="Example: App.jsx"
@@ -828,7 +776,6 @@ export default function RepositoryOverview() {
 
                     <div>
                       <label>File Path</label>
-
                       <input
                         type="text"
                         placeholder="Example: src"
@@ -839,7 +786,6 @@ export default function RepositoryOverview() {
 
                     <div>
                       <label>Language</label>
-
                       <input
                         type="text"
                         placeholder="Example: JavaScript"
@@ -850,7 +796,6 @@ export default function RepositoryOverview() {
                   </div>
 
                   <label>File Content</label>
-
                   <textarea
                     rows="8"
                     placeholder="Write your code here..."
@@ -883,12 +828,8 @@ export default function RepositoryOverview() {
               ) : files.length === 0 ? (
                 <div className="files-empty">
                   <div className="empty-folder-icon">📁</div>
-
                   <h3>No files yet</h3>
-
-                  <p>
-                    Add your first file to start building this repository.
-                  </p>
+                  <p>Add your first file to start building this repository.</p>
 
                   <button
                     className="add-file-button"
@@ -916,11 +857,8 @@ export default function RepositoryOverview() {
                     >
                       <div className="file-name-cell">
                         <span className="file-icon">📄</span>
-
                         <strong>
-                          {file.path
-                            ? `${file.path}/${file.name}`
-                            : file.name}
+                          {file.path ? `${file.path}/${file.name}` : file.name}
                         </strong>
                       </div>
 
@@ -929,9 +867,7 @@ export default function RepositoryOverview() {
                       </span>
 
                       <span className="date-cell">
-                        {new Date(file.updatedAt).toLocaleDateString(
-                          "en-IN"
-                        )}
+                        {new Date(file.updatedAt).toLocaleDateString("en-IN")}
                       </span>
                     </div>
                   ))}
@@ -951,17 +887,14 @@ export default function RepositoryOverview() {
                 </div>
 
                 <span className="commit-count">
-                  {commits.length}{" "}
-                  {commits.length === 1 ? "Commit" : "Commits"}
+                  {commits.length} {commits.length === 1 ? "Commit" : "Commits"}
                 </span>
               </div>
 
               {commits.length === 0 ? (
                 <div className="commits-empty">
                   <div className="commits-empty-icon">✓</div>
-
                   <h3>No Commits Yet</h3>
-
                   <p>
                     Create your first commit to see the commit history here.
                   </p>
@@ -990,7 +923,7 @@ export default function RepositoryOverview() {
                           <span>
                             📅{" "}
                             {new Date(
-                              commit.createdAt || commit.updatedAt
+                              commit.createdAt || commit.updatedAt,
                             ).toLocaleDateString("en-IN", {
                               day: "2-digit",
                               month: "short",
@@ -1012,10 +945,7 @@ export default function RepositoryOverview() {
             className="commit-modal-overlay"
             onClick={() => setSelectedCommit(null)}
           >
-            <div
-              className="commit-modal"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="commit-modal" onClick={(e) => e.stopPropagation()}>
               <div className="commit-modal-header">
                 <div>
                   <h2>Commit Details</h2>
@@ -1030,18 +960,50 @@ export default function RepositoryOverview() {
                 </button>
               </div>
 
+              {/* 1. Commit Message Box */}
               <div className="commit-detail-box">
-                <span className="commit-detail-label">
-                  Commit Message
-                </span>
-
+                <span className="commit-detail-label">Commit Message</span>
                 <h3>{selectedCommit.message}</h3>
+              </div>
+
+              {/* 2. Files Box */}
+              <div className="commit-detail-box">
+                <span className="commit-detail-label">Files</span>
+
+                {selectedCommit.files?.length > 0 ? (
+                  <div className="commit-files-list">
+                    {selectedCommit.files.map((file) => (
+                      <div
+                        className="commit-file-item"
+                        key={file._id}
+                        onClick={() => {
+                          setSelectedCommit(null);
+                          navigate(`/repository/${id}/file/${file._id}`);
+                        }}
+                      >
+                        <div className="commit-file-left">
+                          <span>📄</span>
+                          <strong>
+                            {file.path
+                              ? `${file.path}/${file.name}`
+                              : file.name}
+                          </strong>
+                        </div>
+
+                        <small>{file.language || "Plain Text"}</small>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="no-files-text">
+                    No files attached to this commit.
+                  </p>
+                )}
               </div>
 
               <div className="commit-detail-row">
                 <div>
                   <span className="commit-detail-label">Author</span>
-
                   <p>
                     👤{" "}
                     {selectedCommit.author?.username ||
@@ -1052,12 +1014,10 @@ export default function RepositoryOverview() {
 
                 <div>
                   <span className="commit-detail-label">Date</span>
-
                   <p>
                     📅{" "}
                     {new Date(
-                      selectedCommit.createdAt ||
-                        selectedCommit.updatedAt
+                      selectedCommit.createdAt || selectedCommit.updatedAt,
                     ).toLocaleString("en-IN", {
                       day: "2-digit",
                       month: "short",
@@ -1071,7 +1031,6 @@ export default function RepositoryOverview() {
 
               <div className="commit-detail-box">
                 <span className="commit-detail-label">Commit ID</span>
-
                 <p className="commit-id">{selectedCommit._id}</p>
               </div>
 
@@ -1090,7 +1049,6 @@ export default function RepositoryOverview() {
           activeTab !== "Commits" && (
             <section className="repo-panel coming-soon-panel">
               <h2>{activeTab}</h2>
-
               <p>{activeTab} functionality will be connected next.</p>
             </section>
           )}
@@ -1098,4 +1056,3 @@ export default function RepositoryOverview() {
     </div>
   );
 }
-

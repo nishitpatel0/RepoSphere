@@ -1153,8 +1153,6 @@ body {
   }
 }
 
-  
-/* Commit Details Modal */
 .commit-modal-overlay {
   position: fixed;
   inset: 0;
@@ -1299,7 +1297,6 @@ body {
   opacity: 0.95;
 }
 
-/* Commit Card પર ક્લિક થાય તેવો અહેસાસ કરાવવા */
 .commit-card {
   cursor: pointer;
 }

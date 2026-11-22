@@ -140,14 +140,43 @@ export default function CodeEditor() {
     }
   };
 
-  const handleCommitSubmit = async (e) => {
-    e.preventDefault();
-    if (!commitMessage.trim()) return;
+  
+const handleCommitSubmit = async (e) => {
+  e.preventDefault();
+
+  if (!commitMessage.trim()) return;
+
+  try {
     await handleSave();
-    addTerminalLog(`Committed to main: "${commitMessage.trim()}"`);
+
+    const response = await fetch("http://localhost:5000/api/commits", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: commitMessage.trim(),
+        repository: id,
+        author: "6a797a52d1d880894f85ffe2",
+        files: selectedFile ? [selectedFile._id] : [],
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Commit failed");
+    }
+
+    addTerminalLog(`Commit created successfully: "${commitMessage.trim()}"`);
+
     setCommitMessage("");
     setShowCommitModal(false);
-  };
+  } catch (err) {
+    addTerminalLog(`Commit error: ${err.message}`);
+  }
+};
+
 
   const handleRunCode = () => {
     setBottomTab("OUTPUT");
