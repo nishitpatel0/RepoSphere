@@ -1,5 +1,7 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+/* Global Theme Variables */
 :root {
   --bg-dark: #070913;
   --panel-bg: rgba(15, 20, 36, 0.65);
@@ -12,12 +14,14 @@
   --text-muted: #94a3b8;
 }
 
+/* Reset Default Styles */
 * {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+/* Body Styling */
 body {
   background-color: var(--bg-dark);
   color: var(--text-main);
@@ -25,13 +29,14 @@ body {
   overflow-x: hidden;
 }
 
+/* Main Repository Page */
 .repo-page {
   min-height: 100vh;
   position: relative;
   padding-bottom: 60px;
 }
 
-/* બેકગ્રાઉન્ડ એમ્બિયન્ટ ગ્લો */
+/* Background Ambient Glow */
 .bg-ambient-glow {
   position: fixed;
   width: 550px;
@@ -55,7 +60,7 @@ body {
   background: #06b6d4;
 }
 
-/* ટોપ નેવિગેશન બાર */
+/* Top Navigation Bar */
 .repo-topbar {
   position: sticky;
   top: 0;
@@ -89,6 +94,7 @@ body {
   gap: 18px;
 }
 
+/* Repository Status Badge */
 .status-badge {
   display: flex;
   align-items: center;
@@ -110,12 +116,14 @@ body {
   animation: pulse 2s infinite;
 }
 
+/* Pulse Animation */
 @keyframes pulse {
   0% { transform: scale(0.95); opacity: 0.8; }
   50% { transform: scale(1.25); opacity: 1; }
   100% { transform: scale(0.95); opacity: 0.8; }
 }
 
+/* User Profile Pill */
 .repo-user-pill {
   display: flex;
   align-items: center;
@@ -139,7 +147,7 @@ body {
   font-size: 0.85rem;
 }
 
-/* મુખ્ય કન્ટેનર */
+/* Main Content Container */
 .repo-main {
   max-width: 1280px;
   margin: 0 auto;
@@ -148,7 +156,7 @@ body {
   z-index: 1;
 }
 
-/* બ્રેડક્રમ્બ્સ */
+/* Repository Breadcrumbs */
 .repo-breadcrumb {
   display: flex;
   align-items: center;
@@ -175,7 +183,7 @@ body {
   color: #fff;
 }
 
-/* રિપોઝિટરી હેડર કાર્ડ */
+/* Repository Header Card */
 .repo-header-card {
   background: linear-gradient(135deg, rgba(88, 28, 135, 0.28), rgba(6, 182, 212, 0.16));
   backdrop-filter: blur(20px);
@@ -226,6 +234,7 @@ body {
   font-weight: 700;
 }
 
+/* Repository Badges */
 .badge-outline {
   font-size: 0.75rem;
   padding: 3px 10px;
@@ -260,11 +269,14 @@ body {
   font-size: 0.95rem;
 }
 
+/* Repository Header Buttons */
 .repo-header-buttons {
   display: flex;
+  align-items: center;
   gap: 10px;
 }
 
+/* Glass Button */
 .glass-btn {
   background: rgba(15, 23, 42, 0.65);
   border: 1px solid var(--border-subtle);
@@ -293,7 +305,90 @@ body {
   transform: translateY(-2px);
 }
 
-/* ટેબ્સ અને કોલાબોરેટર્સ */
+/* Star and Unstar Button */
+.star-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+/* Star Button Hover Effect */
+.star-button:hover {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+  transform: translateY(-2px);
+}
+
+/* Starred Button Style */
+.star-button.starred {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.15);
+  color: #facc15;
+}
+
+/* Star Count */
+.star-button span {
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.8rem;
+}
+
+/* Disabled Star Button */
+.star-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Fork Repository Button */
+.fork-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+/* Fork Button Hover Effect */
+.fork-button:hover {
+  border-color: var(--purple);
+  background: rgba(139, 92, 246, 0.15);
+  transform: translateY(-2px);
+}
+
+/* Disabled Fork Button */
+.fork-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Fork Count */
+.fork-button span {
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.8rem;
+}
+
+/* Repository Tabs and Collaborators */
 .repo-tabs-wrapper {
   display: flex;
   justify-content: space-between;
@@ -377,7 +472,7 @@ body {
   right: 0;
 }
 
-/* ડેશબોર્ડ ગ્રીડ */
+/* Dashboard Grid */
 .repo-grid {
   display: grid;
   grid-template-columns: 1.85fr 1fr;
@@ -397,7 +492,7 @@ body {
   gap: 24px;
 }
 
-/* ગ્લાસ પેનલ */
+/* Glass Panel */
 .repo-panel {
   background: var(--panel-bg);
   backdrop-filter: blur(18px);
@@ -419,7 +514,7 @@ body {
   margin-bottom: 20px;
 }
 
-/* ડાયનેમિક SVG વેવ ગ્રાફ */
+/* Dynamic SVG Wave Graph */
 .wave-graph-box {
   position: relative;
   background: rgba(10, 14, 28, 0.7);
@@ -462,7 +557,7 @@ body {
   color: #fff;
 }
 
-/* Info Cards Grid */
+/* Repository Information Cards */
 .repo-info-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -504,6 +599,7 @@ body {
   border-radius: 999px;
 }
 
+/* Programming Language Indicators */
 .lang-dot {
   width: 10px;
   height: 10px;
@@ -540,7 +636,7 @@ body {
   color: var(--text-muted);
 }
 
-/* Empty Activity */
+/* Empty Activity State */
 .empty-activity {
   text-align: center;
   padding: 36px 20px;
@@ -564,7 +660,7 @@ body {
   color: var(--text-muted);
 }
 
-/* Quick Actions Buttons */
+/* Quick Action Buttons */
 .quick-actions button {
   width: 100%;
   background: var(--card-bg);
@@ -626,7 +722,7 @@ body {
   font-size: 1.2rem;
 }
 
-/* Live Feed & Health */
+/* Live Feed and Repository Health */
 .live-feed-list {
   display: flex;
   flex-direction: column;
@@ -659,6 +755,7 @@ body {
   color: var(--text-muted);
 }
 
+/* Health Score Styling */
 .health-divider {
   height: 1px;
   background: var(--border-subtle);
@@ -705,6 +802,29 @@ body {
   font-size: 0.9rem;
 }
 
+.file-search-input {
+  width: 260px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  transition: all 0.25s ease;
+}
+
+.file-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.file-search-input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.15);
+}
+
+/* Add File Button */
 .add-file-button {
   background: linear-gradient(135deg, #6366f1, #06b6d4);
   border: none;
@@ -721,6 +841,7 @@ body {
   transform: translateY(-2px);
 }
 
+/* Add File Form */
 .add-file-form {
   background: rgba(10, 14, 28, 0.8);
   border: 1px solid var(--border-glow);
@@ -765,6 +886,7 @@ body {
   border-color: var(--cyan);
 }
 
+/* File Form Action Buttons */
 .file-form-buttons {
   display: flex;
   justify-content: flex-end;
@@ -790,6 +912,7 @@ body {
   cursor: pointer;
 }
 
+/* Repository Files List */
 .files-list {
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
@@ -840,6 +963,7 @@ body {
   font-size: 0.85rem;
 }
 
+/* Empty Files State */
 .files-empty {
   text-align: center;
   padding: 40px 20px;
@@ -855,6 +979,7 @@ body {
   margin: 6px 0 18px 0;
 }
 
+/* File Success and Error Messages */
 .file-success {
   background: rgba(16, 185, 129, 0.15);
   border: 1px solid rgba(16, 185, 129, 0.4);
@@ -873,7 +998,7 @@ body {
   margin-bottom: 16px;
 }
 
-/* Loading & Error States */
+/* Loading and Error States */
 .repo-loading,
 .repo-error-page {
   min-height: 100vh;
@@ -893,10 +1018,12 @@ body {
   animation: spin 0.9s linear infinite;
 }
 
+/* Loading Spinner Animation */
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
+/* Repository Health Checks */
 .health-checks {
   margin-top: 16px;
   display: flex;
@@ -942,8 +1069,7 @@ body {
   opacity: 0.75;
 }
 
-
-
+/* Commit Count Badge */
 .commit-count {
   padding: 6px 12px;
   border-radius: 20px;
@@ -953,6 +1079,7 @@ body {
   color: #818cf8;
 }
 
+/* Commit History List */
 .commit-history {
   display: flex;
   flex-direction: column;
@@ -1000,6 +1127,7 @@ body {
   color: #94a3b8;
 }
 
+/* Commit Metadata Responsive Layout */
 @media (max-width: 600px) {
   .commit-meta {
     flex-direction: column;
@@ -1007,6 +1135,7 @@ body {
   }
 }
 
+/* Commits Section */
 .commits-section {
   width: 100%;
 }
@@ -1035,6 +1164,7 @@ body {
   font-size: 14px;
 }
 
+/* Commit Count Styling */
 .commit-count {
   padding: 8px 14px;
   border-radius: 20px;
@@ -1045,6 +1175,7 @@ body {
   white-space: nowrap;
 }
 
+/* Commit Cards List */
 .commits-list {
   display: flex;
   flex-direction: column;
@@ -1060,6 +1191,7 @@ body {
   border-radius: 12px;
   background: #ffffff;
   transition: 0.2s ease;
+  cursor: pointer;
 }
 
 .commit-card:hover {
@@ -1102,6 +1234,7 @@ body {
   font-size: 13px;
 }
 
+/* Empty Commits State */
 .commits-empty {
   padding: 60px 20px;
   text-align: center;
@@ -1136,6 +1269,7 @@ body {
   font-size: 14px;
 }
 
+/* Commits Responsive Layout */
 @media (max-width: 768px) {
   .commits-header {
     align-items: flex-start;
@@ -1153,6 +1287,7 @@ body {
   }
 }
 
+/* Commit Details Modal Overlay */
 .commit-modal-overlay {
   position: fixed;
   inset: 0;
@@ -1166,6 +1301,7 @@ body {
   animation: fadeIn 0.2s ease-out;
 }
 
+/* Commit Details Modal */
 .commit-modal {
   width: 100%;
   max-width: 500px;
@@ -1199,6 +1335,7 @@ body {
   color: var(--text-muted);
 }
 
+/* Commit Modal Close Button */
 .commit-modal-close {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--border-subtle);
@@ -1221,6 +1358,7 @@ body {
   color: #f87171;
 }
 
+/* Commit Detail Information */
 .commit-detail-box {
   background: rgba(10, 14, 28, 0.65);
   border: 1px solid var(--border-subtle);
@@ -1246,6 +1384,7 @@ body {
   word-break: break-word;
 }
 
+/* Commit Detail Row */
 .commit-detail-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1266,6 +1405,7 @@ body {
   color: #e2e8f0;
 }
 
+/* Commit ID Styling */
 .commit-id {
   font-family: monospace;
   font-size: 0.85rem;
@@ -1277,6 +1417,7 @@ body {
   word-break: break-all;
 }
 
+/* Commit Modal Action Button */
 .commit-modal-button {
   width: 100%;
   margin-top: 8px;
@@ -1297,10 +1438,7 @@ body {
   opacity: 0.95;
 }
 
-.commit-card {
-  cursor: pointer;
-}
-
+/* Modal Animations */
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -1311,8 +1449,37 @@ body {
   to { transform: translateY(0); opacity: 1; }
 }
 
+/* Small Screen Modal Layout */
 @media (max-width: 500px) {
   .commit-detail-row {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Files Header Responsive Layout */
+@media (max-width: 600px) {
+  .files-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .file-search-input {
+    width: 100%;
+  }
+
+  .add-file-button {
+    width: 100%;
+  }
+
+  .repo-header-buttons {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .star-button,
+  .fork-button,
+  .glass-btn {
+    justify-content: center;
   }
 }

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   useLocation,
@@ -10,11 +11,13 @@ import { supabase } from "../supabase";
 import "./RepositoryOverview.css";
 
 export default function RepositoryOverview() {
+  // Get Repository ID and Navigation Functions
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // Set Initial Active Tab
   const getInitialTab = () => {
     const tab = searchParams.get("tab");
 
@@ -29,26 +32,39 @@ export default function RepositoryOverview() {
     return "Overview";
   };
 
+  // Repository and User States
   const [repository, setRepository] = useState(null);
+  const [currentUserId, setCurrentUserId] = useState("");
+  const [starLoading, setStarLoading] = useState(false);
+  const [forkLoading, setForkLoading] = useState(false);
+
+  // Files and Commits States
   const [files, setFiles] = useState([]);
+  const [fileSearch, setFileSearch] = useState("");
   const [commits, setCommits] = useState([]);
+
+  // Loading and Error States
   const [loading, setLoading] = useState(true);
   const [filesLoading, setFilesLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Tab and Modal States
   const [activeTab, setActiveTab] = useState(getInitialTab);
   const [showAddFile, setShowAddFile] = useState(false);
   const [selectedCommit, setSelectedCommit] = useState(null);
 
+  // Add File Form States
   const [fileName, setFileName] = useState("");
   const [fileContent, setFileContent] = useState("");
   const [fileLanguage, setFileLanguage] = useState("");
   const [filePath, setFilePath] = useState("");
 
+  // File Message and Saving States
   const [fileMessage, setFileMessage] = useState("");
   const [fileError, setFileError] = useState("");
   const [savingFile, setSavingFile] = useState(false);
 
+  // Handle Tab Changes From URL
   useEffect(() => {
     const tab = searchParams.get("tab");
 
@@ -61,6 +77,7 @@ export default function RepositoryOverview() {
     }
   }, [searchParams, location.state]);
 
+  // Change Repository Tabs
   const handleTabChange = (tab) => {
     setActiveTab(tab);
 
@@ -73,6 +90,7 @@ export default function RepositoryOverview() {
     }
   };
 
+  // Fetch Repository Details
   useEffect(() => {
     const fetchRepository = async () => {
       try {
@@ -87,8 +105,11 @@ export default function RepositoryOverview() {
           return;
         }
 
+        // Store Current Logged In User ID
+        setCurrentUserId(user.id);
+
         const response = await fetch(
-          `http://localhost:5000/api/repositories/${id}`,
+          `http://localhost:5000/api/repositories/${id}`
         );
 
         const data = await response.json();
@@ -108,13 +129,14 @@ export default function RepositoryOverview() {
     fetchRepository();
   }, [id, navigate]);
 
+  // Fetch Repository Files
   const fetchFiles = async () => {
     try {
       setFilesLoading(true);
       setFileError("");
 
       const response = await fetch(
-        `http://localhost:5000/api/files/repository/${id}`,
+        `http://localhost:5000/api/files/repository/${id}`
       );
 
       const data = await response.json();
@@ -131,10 +153,11 @@ export default function RepositoryOverview() {
     }
   };
 
+  // Fetch Repository Commit History
   const fetchCommits = async () => {
     try {
       const response = await fetch(
-        `http://localhost:5000/api/commits/repository/${id}`,
+        `http://localhost:5000/api/commits/repository/${id}`
       );
 
       const data = await response.json();
@@ -150,14 +173,124 @@ export default function RepositoryOverview() {
     }
   };
 
+  // Load Files When Repository Changes
   useEffect(() => {
     fetchFiles();
   }, [id]);
 
+  // Load Commits When Repository Changes
   useEffect(() => {
     fetchCommits();
   }, [id]);
 
+  // Handle Star and Unstar Repository
+  const handleToggleStar = async () => {
+    if (!currentUserId || starLoading) return;
+
+    try {
+      setStarLoading(true);
+
+      const alreadyStarred =
+        repository.stars?.includes(currentUserId) || false;
+
+      const response = await fetch(
+        `http://localhost:5000/api/repositories/${id}/star`,
+        {
+          method: alreadyStarred ? "DELETE" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            userId: currentUserId,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Star operation failed");
+      }
+
+      // Update Repository Star Count
+      setRepository((prev) => ({
+        ...prev,
+        stars: alreadyStarred
+          ? (prev.stars || []).filter(
+              (star) => star !== currentUserId
+            )
+          : [...(prev.stars || []), currentUserId],
+      }));
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setStarLoading(false);
+    }
+  };
+
+  // Handle Fork Repository
+  const handleForkRepository = async () => {
+    if (!currentUserId || forkLoading) return;
+
+    const alreadyForked =
+      repository.forks?.includes(currentUserId) || false;
+
+    if (alreadyForked) {
+      alert("You have already forked this repository.");
+      return;
+    }
+
+    if (repository.visibility !== "Public") {
+      alert("Only public repositories can be forked.");
+      return;
+    }
+
+    const confirmFork = window.confirm(
+      `Are you sure you want to fork "${repository.name}"?`
+    );
+
+    if (!confirmFork) return;
+
+    try {
+      setForkLoading(true);
+
+      const response = await fetch(
+        `http://localhost:5000/api/repositories/${id}/fork`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            userId: currentUserId,
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to fork repository");
+      }
+
+      // Update Original Repository Fork Count
+      setRepository((prev) => ({
+        ...prev,
+        forks: [...(prev.forks || []), currentUserId],
+      }));
+
+      alert("Repository forked successfully!");
+
+      // Navigate to Dashboard After Forking
+      navigate("/dashboard");
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setForkLoading(false);
+    }
+  };
+
+  // Handle Add New File
   const handleAddFile = async (e) => {
     e.preventDefault();
 
@@ -207,6 +340,7 @@ export default function RepositoryOverview() {
     }
   };
 
+  // Display Loading Screen
   if (loading) {
     return (
       <div className="repo-loading">
@@ -216,6 +350,7 @@ export default function RepositoryOverview() {
     );
   }
 
+  // Display Repository Error
   if (error) {
     return (
       <div className="repo-error-page">
@@ -235,14 +370,29 @@ export default function RepositoryOverview() {
 
   if (!repository) return null;
 
+  // Calculate Repository Health Checks
   const healthChecks = {
-    readme: files.some((file) => file.name.toLowerCase() === "readme.md"),
+    readme: files.some(
+      (file) => file.name.toLowerCase() === "readme.md"
+    ),
     description: Boolean(repository.description?.trim()),
     activity: files.length > 0,
     stars: 0,
     profile: 0,
   };
 
+  // Filter Repository Files
+  const filteredFiles = files.filter((file) => {
+    const search = fileSearch.toLowerCase().trim();
+
+    return (
+      file.name?.toLowerCase().includes(search) ||
+      file.path?.toLowerCase().includes(search) ||
+      file.language?.toLowerCase().includes(search)
+    );
+  });
+
+  // Calculate Programming Language Statistics
   const languageCounts = {};
 
   files.forEach((file) => {
@@ -261,6 +411,7 @@ export default function RepositoryOverview() {
         : 0,
   }));
 
+  // Calculate Repository Health Score
   const healthScore =
     (healthChecks.readme ? 25 : 0) +
     (healthChecks.description ? 20 : 0) +
@@ -268,6 +419,7 @@ export default function RepositoryOverview() {
     15 +
     20;
 
+  // Generate Repository Health Suggestions
   const healthSuggestions = [];
 
   if (!healthChecks.readme) {
@@ -284,20 +436,28 @@ export default function RepositoryOverview() {
 
   const finalHealthScore = Math.min(healthScore, 100);
 
+  // Format Repository Creation Date
   const createdDate = new Date(repository.createdAt).toLocaleDateString(
     "en-IN",
     {
       day: "2-digit",
       month: "short",
       year: "numeric",
-    },
+    }
   );
 
+  // Check Current User Star and Fork Status
+  const isStarred = repository.stars?.includes(currentUserId) || false;
+  const isForked = repository.forks?.includes(currentUserId) || false;
+
+  // Repository Overview UI
   return (
     <div className="repo-page">
+      {/* Background Effects */}
       <div className="bg-ambient-glow glow-purple"></div>
       <div className="bg-ambient-glow glow-cyan"></div>
 
+      {/* Top Navigation Bar */}
       <header className="repo-topbar">
         <div className="repo-brand" onClick={() => navigate("/dashboard")}>
           Repo<span>Sphere</span>
@@ -317,6 +477,7 @@ export default function RepositoryOverview() {
       </header>
 
       <main className="repo-main">
+        {/* Repository Breadcrumb Navigation */}
         <div className="repo-breadcrumb">
           <button onClick={() => navigate("/dashboard")}>Workspace</button>
           <span>/</span>
@@ -327,6 +488,7 @@ export default function RepositoryOverview() {
           <strong>{repository.name}</strong>
         </div>
 
+        {/* Repository Header and Action Buttons */}
         <section className="repo-header-card">
           <div className="repo-header-top">
             <div className="repo-title-row">
@@ -353,9 +515,44 @@ export default function RepositoryOverview() {
               </div>
             </div>
 
-            <div className="repo-header-buttons"></div>
+            {/* Star and Fork Buttons */}
+            <div className="repo-header-buttons">
+              <button
+                className={`star-button ${isStarred ? "starred" : ""}`}
+                onClick={handleToggleStar}
+                disabled={starLoading || !currentUserId}
+              >
+                {starLoading
+                  ? "Loading..."
+                  : isStarred
+                    ? "★ Starred"
+                    : "☆ Star"}
+
+                <span>{repository.stars?.length || 0}</span>
+              </button>
+
+              <button
+                className={`fork-button ${isForked ? "forked" : ""}`}
+                onClick={handleForkRepository}
+                disabled={
+                  forkLoading ||
+                  !currentUserId ||
+                  isForked ||
+                  repository.visibility !== "Public"
+                }
+              >
+                {forkLoading
+                  ? "Forking..."
+                  : isForked
+                    ? "⑂ Forked"
+                    : "⑂ Fork"}
+
+                <span>{repository.forks?.length || 0}</span>
+              </button>
+            </div>
           </div>
 
+          {/* Repository Navigation Tabs */}
           <div className="repo-tabs-wrapper">
             <nav className="repo-tabs">
               {[
@@ -376,6 +573,7 @@ export default function RepositoryOverview() {
               ))}
             </nav>
 
+            {/* Collaborators Display */}
             <div className="collaborators-stack">
               <span>Collaborators</span>
 
@@ -396,9 +594,11 @@ export default function RepositoryOverview() {
           </div>
         </section>
 
+        {/* Overview Tab */}
         {activeTab === "Overview" && (
           <section className="repo-grid">
             <div className="repo-left">
+              {/* Repository About Section */}
               <div className="repo-panel">
                 <h2>About</h2>
 
@@ -407,6 +607,7 @@ export default function RepositoryOverview() {
                     "A repository created with RepoSphere."}
                 </p>
 
+                {/* Repository Activity Graph */}
                 <div className="wave-graph-box">
                   <svg viewBox="0 0 600 110" className="wave-svg">
                     <defs>
@@ -429,8 +630,14 @@ export default function RepositoryOverview() {
                         x2="0%"
                         y2="100%"
                       >
-                        <stop offset="0%" stopColor="rgba(6, 182, 212, 0.35)" />
-                        <stop offset="100%" stopColor="rgba(6, 182, 212, 0)" />
+                        <stop
+                          offset="0%"
+                          stopColor="rgba(6, 182, 212, 0.35)"
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor="rgba(6, 182, 212, 0)"
+                        />
                       </linearGradient>
                     </defs>
 
@@ -447,34 +654,10 @@ export default function RepositoryOverview() {
                       className="glowing-stroke"
                     />
 
-                    <circle
-                      cx="100"
-                      cy="70"
-                      r="4"
-                      fill="#fff"
-                      className="node-dot"
-                    />
-                    <circle
-                      cx="200"
-                      cy="50"
-                      r="4"
-                      fill="#fff"
-                      className="node-dot"
-                    />
-                    <circle
-                      cx="400"
-                      cy="30"
-                      r="4"
-                      fill="#fff"
-                      className="node-dot"
-                    />
-                    <circle
-                      cx="500"
-                      cy="75"
-                      r="4"
-                      fill="#fff"
-                      className="node-dot"
-                    />
+                    <circle cx="100" cy="70" r="4" fill="#fff" className="node-dot" />
+                    <circle cx="200" cy="50" r="4" fill="#fff" className="node-dot" />
+                    <circle cx="400" cy="30" r="4" fill="#fff" className="node-dot" />
+                    <circle cx="500" cy="75" r="4" fill="#fff" className="node-dot" />
                   </svg>
 
                   <div className="branch-overlay">
@@ -483,10 +666,10 @@ export default function RepositoryOverview() {
                   </div>
                 </div>
 
+                {/* Repository Information Cards */}
                 <div className="repo-info-list">
                   <div className="info-card">
                     <span>Total Commits</span>
-
                     <strong>
                       {commits.length}{" "}
                       <small className="trend-up">
@@ -497,7 +680,6 @@ export default function RepositoryOverview() {
 
                   <div className="info-card">
                     <span>Primary Language</span>
-
                     <strong>
                       <span className="lang-dot"></span>
                       {repository.language || "JavaScript"}
@@ -541,6 +723,7 @@ export default function RepositoryOverview() {
                 </div>
               </div>
 
+              {/* Recent Commit History */}
               <div className="repo-panel">
                 <div className="repo-panel-heading">
                   <div>
@@ -548,7 +731,9 @@ export default function RepositoryOverview() {
                     <p>Recent commits in this repository.</p>
                   </div>
 
-                  <span className="commit-count">{commits.length} Commits</span>
+                  <span className="commit-count">
+                    {commits.length} Commits
+                  </span>
                 </div>
 
                 {commits.length === 0 ? (
@@ -577,7 +762,7 @@ export default function RepositoryOverview() {
                             <span>
                               📅{" "}
                               {new Date(
-                                commit.createdAt || commit.updatedAt,
+                                commit.createdAt || commit.updatedAt
                               ).toLocaleDateString("en-IN", {
                                 day: "2-digit",
                                 month: "short",
@@ -593,18 +778,18 @@ export default function RepositoryOverview() {
               </div>
             </div>
 
+            {/* Repository Sidebar */}
             <aside className="repo-right">
+              {/* Repository Quick Actions */}
               <div className="repo-panel quick-actions">
                 <h2>Quick Actions</h2>
 
                 <button onClick={() => navigate(`/repository/${id}/ide`)}>
                   <span className="qa-icon purple-icon">⌘</span>
-
                   <div>
                     <strong>Open in IDE</strong>
                     <small>Open this repository in your editor</small>
                   </div>
-
                   <b>›</b>
                 </button>
 
@@ -615,45 +800,39 @@ export default function RepositoryOverview() {
                   }}
                 >
                   <span className="qa-icon cyan-icon">＋</span>
-
                   <div>
                     <strong>Add File</strong>
                     <small>Create a new file</small>
                   </div>
-
                   <b>›</b>
                 </button>
 
                 <button onClick={() => handleTabChange("Files")}>
                   <span className="qa-icon blue-icon">↑</span>
-
                   <div>
                     <strong>Upload File</strong>
                     <small>Upload files to repository</small>
                   </div>
-
                   <b>›</b>
                 </button>
 
                 <button>
                   <span className="qa-icon pink-icon">⑂</span>
-
                   <div>
                     <strong>Clone Repository</strong>
                     <small>Clone this repository</small>
                   </div>
-
                   <b>›</b>
                 </button>
               </div>
 
+              {/* Repository Live Activity and Health */}
               <div className="repo-panel">
                 <h2>Live Event Feed</h2>
 
                 <div className="live-feed-list">
                   <div className="feed-item">
                     <span className="feed-dot cyan"></span>
-
                     <div>
                       <p>
                         Workspace initialized by <strong>Nishit</strong>
@@ -664,7 +843,6 @@ export default function RepositoryOverview() {
 
                   <div className="feed-item">
                     <span className="feed-dot purple"></span>
-
                     <div>
                       <p>
                         Branch <strong>main</strong> created
@@ -674,11 +852,11 @@ export default function RepositoryOverview() {
                   </div>
                 </div>
 
+                {/* Repository Health Score */}
                 <div className="health-divider"></div>
 
                 <div className="health-header">
                   <span>Repository Health</span>
-
                   <div className="health-score">
                     <strong>{finalHealthScore}</strong>
                     <span>/100</span>
@@ -692,6 +870,7 @@ export default function RepositoryOverview() {
                   ></div>
                 </div>
 
+                {/* Repository Health Checks */}
                 <div className="health-checks">
                   <div className="health-check-item">
                     <span>{healthChecks.readme ? "✓" : "⚠"}</span>
@@ -721,10 +900,10 @@ export default function RepositoryOverview() {
                   </div>
                 </div>
 
+                {/* Repository Health Suggestions */}
                 {healthSuggestions.length > 0 && (
                   <div className="health-suggestions">
                     <strong>Suggestions</strong>
-
                     {healthSuggestions.map((suggestion, index) => (
                       <p key={index}>• {suggestion}</p>
                     ))}
@@ -735,14 +914,24 @@ export default function RepositoryOverview() {
           </section>
         )}
 
+        {/* Files Tab */}
         {activeTab === "Files" && (
           <section className="files-section">
             <div className="repo-panel">
+              {/* Files Header and Search */}
               <div className="files-header">
                 <div>
                   <h2>Files</h2>
                   <p>Manage files and source code in this repository.</p>
                 </div>
+
+                <input
+                  type="text"
+                  className="file-search-input"
+                  placeholder="🔍 Search files..."
+                  value={fileSearch}
+                  onChange={(e) => setFileSearch(e.target.value)}
+                />
 
                 <button
                   className="add-file-button"
@@ -756,9 +945,11 @@ export default function RepositoryOverview() {
                 </button>
               </div>
 
+              {/* File Success and Error Messages */}
               {fileMessage && <div className="file-success">{fileMessage}</div>}
               {fileError && <div className="file-error">{fileError}</div>}
 
+              {/* Add New File Form */}
               {showAddFile && (
                 <form className="add-file-form" onSubmit={handleAddFile}>
                   <h3>Create New File</h3>
@@ -803,6 +994,7 @@ export default function RepositoryOverview() {
                     onChange={(e) => setFileContent(e.target.value)}
                   ></textarea>
 
+                  {/* File Form Action Buttons */}
                   <div className="file-form-buttons">
                     <button
                       type="button"
@@ -823,6 +1015,7 @@ export default function RepositoryOverview() {
                 </form>
               )}
 
+              {/* Display Repository Files */}
               {filesLoading ? (
                 <div className="files-loading">Loading files...</div>
               ) : files.length === 0 ? (
@@ -838,15 +1031,23 @@ export default function RepositoryOverview() {
                     + Create First File
                   </button>
                 </div>
+              ) : filteredFiles.length === 0 ? (
+                <div className="files-empty">
+                  <div className="empty-folder-icon">🔍</div>
+                  <h3>No matching files found</h3>
+                  <p>Try searching with another file name, path or language.</p>
+                </div>
               ) : (
                 <div className="files-list">
+                  {/* Files Table Header */}
                   <div className="files-list-header">
                     <span>Name</span>
                     <span>Language</span>
                     <span>Updated</span>
                   </div>
 
-                  {files.map((file) => (
+                  {/* Files List Items */}
+                  {filteredFiles.map((file) => (
                     <div
                       className="file-row"
                       key={file._id}
@@ -858,7 +1059,9 @@ export default function RepositoryOverview() {
                       <div className="file-name-cell">
                         <span className="file-icon">📄</span>
                         <strong>
-                          {file.path ? `${file.path}/${file.name}` : file.name}
+                          {file.path
+                            ? `${file.path}/${file.name}`
+                            : file.name}
                         </strong>
                       </div>
 
@@ -877,9 +1080,11 @@ export default function RepositoryOverview() {
           </section>
         )}
 
+        {/* Commits Tab */}
         {activeTab === "Commits" && (
           <section className="commits-section">
             <div className="repo-panel commits-panel">
+              {/* Commit History Header */}
               <div className="commits-header">
                 <div>
                   <h2>Commit History</h2>
@@ -891,6 +1096,7 @@ export default function RepositoryOverview() {
                 </span>
               </div>
 
+              {/* Display Commit History */}
               {commits.length === 0 ? (
                 <div className="commits-empty">
                   <div className="commits-empty-icon">✓</div>
@@ -923,7 +1129,7 @@ export default function RepositoryOverview() {
                           <span>
                             📅{" "}
                             {new Date(
-                              commit.createdAt || commit.updatedAt,
+                              commit.createdAt || commit.updatedAt
                             ).toLocaleDateString("en-IN", {
                               day: "2-digit",
                               month: "short",
@@ -940,12 +1146,14 @@ export default function RepositoryOverview() {
           </section>
         )}
 
+        {/* Commit Details Modal */}
         {selectedCommit && (
           <div
             className="commit-modal-overlay"
             onClick={() => setSelectedCommit(null)}
           >
             <div className="commit-modal" onClick={(e) => e.stopPropagation()}>
+              {/* Commit Modal Header */}
               <div className="commit-modal-header">
                 <div>
                   <h2>Commit Details</h2>
@@ -960,13 +1168,13 @@ export default function RepositoryOverview() {
                 </button>
               </div>
 
-              {/* 1. Commit Message Box */}
+              {/* Commit Message Details */}
               <div className="commit-detail-box">
                 <span className="commit-detail-label">Commit Message</span>
                 <h3>{selectedCommit.message}</h3>
               </div>
 
-              {/* 2. Files Box */}
+              {/* Files Attached To Commit */}
               <div className="commit-detail-box">
                 <span className="commit-detail-label">Files</span>
 
@@ -1001,6 +1209,7 @@ export default function RepositoryOverview() {
                 )}
               </div>
 
+              {/* Commit Author and Date */}
               <div className="commit-detail-row">
                 <div>
                   <span className="commit-detail-label">Author</span>
@@ -1017,7 +1226,7 @@ export default function RepositoryOverview() {
                   <p>
                     📅{" "}
                     {new Date(
-                      selectedCommit.createdAt || selectedCommit.updatedAt,
+                      selectedCommit.createdAt || selectedCommit.updatedAt
                     ).toLocaleString("en-IN", {
                       day: "2-digit",
                       month: "short",
@@ -1029,11 +1238,13 @@ export default function RepositoryOverview() {
                 </div>
               </div>
 
+              {/* Commit ID */}
               <div className="commit-detail-box">
                 <span className="commit-detail-label">Commit ID</span>
                 <p className="commit-id">{selectedCommit._id}</p>
               </div>
 
+              {/* Close Commit Modal */}
               <button
                 className="commit-modal-button"
                 onClick={() => setSelectedCommit(null)}
@@ -1044,6 +1255,7 @@ export default function RepositoryOverview() {
           </div>
         )}
 
+        {/* Coming Soon Tabs */}
         {activeTab !== "Overview" &&
           activeTab !== "Files" &&
           activeTab !== "Commits" && (

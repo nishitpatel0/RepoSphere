@@ -6,18 +6,31 @@ import Landing from "./pages/Landing";
 import RepositoryOverview from "./pages/RepositoryOverview";
 import FileView from "./pages/FileView";
 import CodeEditor from "./pages/CodeEditor";
+import UserProfile from "./pages/UserProfile";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Landing Page */}
         <Route path="/" element={<Landing />} />
+
+        {/* Authentication Pages */}
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
+
+        {/* Dashboard Page */}
         <Route path="/dashboard" element={<Dashboard />} />
+
+        {/* User Profile Page */}
+        <Route path="/profile" element={<UserProfile />} />
+
+        {/* Repository Pages */}
         <Route path="/repository/:id" element={<RepositoryOverview />} />
-        <Route path="/repository/:id/file/:fileId" element={<FileView />}/>
+        <Route path="/repository/:id/file/:fileId" element={<FileView />} />
         <Route path="/repository/:id/ide" element={<CodeEditor />} />
+
+        {/* Redirect Unknown Routes */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

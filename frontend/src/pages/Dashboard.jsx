@@ -13,6 +13,7 @@ const navigation = [
   { name: "Health Score", icon: "♡" },
   { name: "Collaborations", icon: "⚇" },
   { name: "Settings", icon: "⚙" },
+  { name: "Profile", icon: "👤" },
 ];
 
 function Dashboard() {
@@ -42,6 +43,7 @@ function Dashboard() {
     loadUser();
   }, []);
 
+  // Show Notification
   const showNotice = (message) => {
     setNotice(message);
     setTimeout(() => {
@@ -49,6 +51,7 @@ function Dashboard() {
     }, 3000);
   };
 
+  // Load Logged-in User
   const loadUser = async () => {
     try {
       const {
@@ -64,6 +67,11 @@ function Dashboard() {
       }
 
       setCurrentUser(user);
+
+      // Log Current User Details
+      console.log("Logged-in User ID:", user.id);
+      console.log("Logged-in Email:", user.email);
+
       await fetchRepositories(user);
     } catch (error) {
       console.error(error);
@@ -72,17 +80,21 @@ function Dashboard() {
     }
   };
 
+  // Get Unique Owner ID
   const getOwner = (user) => {
     if (!user) return "";
-    return "nishit-patel";
+    return user.id;
   };
 
+  // Fetch Repositories of Current User
   const fetchRepositories = async (user = currentUser) => {
     try {
       setLoading(true);
+
       if (!user) return;
 
       const owner = getOwner(user);
+
       const response = await fetch(
         `http://localhost:5000/api/repositories?owner=${encodeURIComponent(
           owner,
@@ -90,6 +102,7 @@ function Dashboard() {
       );
 
       const data = await response.json();
+
       if (!response.ok) {
         throw new Error(data.message || "Failed to load repositories");
       }
@@ -103,6 +116,7 @@ function Dashboard() {
     }
   };
 
+  // Open Create Repository Modal
   const openCreateModal = () => {
     setForm({
       name: "",
@@ -110,10 +124,12 @@ function Dashboard() {
       language: "JavaScript",
       visibility: "Private",
     });
+
     setFormError("");
     setShowModal(true);
   };
 
+  // Create Repository
   const createRepository = async (event) => {
     event.preventDefault();
     setFormError("");
@@ -130,6 +146,7 @@ function Dashboard() {
 
     try {
       setFormLoading(true);
+
       const owner = getOwner(currentUser);
 
       const response = await fetch("http://localhost:5000/api/repositories", {
@@ -148,6 +165,7 @@ function Dashboard() {
       });
 
       const data = await response.json();
+
       if (!response.ok) {
         throw new Error(data.message || "Repository creation failed.");
       }
@@ -155,6 +173,7 @@ function Dashboard() {
       setShowModal(false);
       setActivePage("My Repositories");
       showNotice("Repository created successfully.");
+
       await fetchRepositories(currentUser);
     } catch (error) {
       console.error(error);
@@ -164,6 +183,7 @@ function Dashboard() {
     }
   };
 
+  // Delete Repository
   const deleteRepository = async (id) => {
     try {
       const response = await fetch(
@@ -174,6 +194,7 @@ function Dashboard() {
       );
 
       const data = await response.json();
+
       if (!response.ok) {
         throw new Error(data.message || "Repository deletion failed.");
       }
@@ -181,6 +202,7 @@ function Dashboard() {
       setRepositories((current) =>
         current.filter((repository) => repository._id !== id),
       );
+
       setMenuRepository(null);
       showNotice("Repository deleted successfully.");
     } catch (error) {
@@ -189,10 +211,13 @@ function Dashboard() {
     }
   };
 
+  // Logout User
   const logout = async () => {
     try {
       const { error } = await supabase.auth.signOut();
+
       if (error) throw error;
+
       navigate("/login");
     } catch (error) {
       console.error(error);
@@ -200,6 +225,7 @@ function Dashboard() {
     }
   };
 
+  // Filter Repositories
   const filteredRepositories = repositories.filter((repository) => {
     const name = repository.name || "";
     const description = repository.description || "";
@@ -215,6 +241,7 @@ function Dashboard() {
     return matchesSearch;
   });
 
+  // Page Titles
   const pageTitle = {
     Dashboard: "Recent Repositories",
     "My Repositories": "My Repositories",
@@ -226,11 +253,19 @@ function Dashboard() {
     Settings: "Workspace Settings",
   };
 
+  // Current User Display Name
   const displayName =
     currentUser?.user_metadata?.full_name ||
     currentUser?.user_metadata?.name ||
-    "Nishit Patel";
+    "User";
 
+  // Get Current User Profile Photo
+  const avatarUrl = currentUser?.user_metadata?.avatar_url || "";
+
+  // Get User Initial for Default Avatar
+  const userInitial = displayName.charAt(0).toUpperCase();
+
+  // Workspace Metrics
   const metrics = [
     {
       tag: "REPO",
@@ -287,7 +322,13 @@ function Dashboard() {
                 className={`rs-nav-item ${
                   activePage === item.name ? "active" : ""
                 }`}
-                onClick={() => setActivePage(item.name)}
+                onClick={() => {
+                  if (item.name === "Profile") {
+                    navigate("/profile");
+                  } else {
+                    setActivePage(item.name);
+                  }
+                }}
               >
                 <span className="rs-nav-icon">{item.icon}</span>
                 <span>{item.name}</span>
@@ -311,7 +352,7 @@ function Dashboard() {
             <h1>
               Welcome, <span>{displayName}</span>
             </h1>
-            <p>Here&apos;s your workspace &amp; repository overview</p>
+            <p>Here's your workspace &amp; repository overview</p>
           </div>
 
           <div className="rs-topbar-right">
@@ -339,14 +380,24 @@ function Dashboard() {
 
             <div
               className="rs-user-pill"
-              onClick={() => setActivePage("Settings")}
+              onClick={() => navigate("/profile")}
+              style={{ cursor: "pointer" }}
             >
               <div className="rs-top-avatar">
-                {displayName.charAt(0).toUpperCase()}
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt="Profile"
+                    className="rs-avatar-image"
+                  />
+                ) : (
+                  userInitial
+                )}
               </div>
+
               <div className="rs-user-meta">
                 <strong>{displayName}</strong>
-                <span>{currentUser?.email || "nishitjp@outlook.com"}</span>
+                <span>{currentUser?.email || ""}</span>
               </div>
             </div>
           </div>
@@ -361,8 +412,14 @@ function Dashboard() {
                 className={`rs-pill-tab ${activeTab === tab ? "active" : ""}`}
                 onClick={() => {
                   setActiveTab(tab);
-                  if (tab === "Repositories") setActivePage("My Repositories");
-                  if (tab === "Overview") setActivePage("Dashboard");
+
+                  if (tab === "Repositories") {
+                    setActivePage("My Repositories");
+                  }
+
+                  if (tab === "Overview") {
+                    setActivePage("Dashboard");
+                  }
                 }}
               >
                 {tab}
@@ -387,13 +444,14 @@ function Dashboard() {
         {activePage === "Dashboard" ? (
           <>
             <div className="rs-bento-grid">
-              {/* COLUMN 1: Workspace Score + Purple Glow Create Card */}
+              {/* COLUMN 1: Workspace Score + Create Card */}
               <div className="rs-bento-col">
                 <div className="rs-card rs-score-card">
                   <div className="rs-card-top">
                     <span className="rs-card-label">Workspace Score</span>
                     <span className="rs-pill-badge">98% Healthy</span>
                   </div>
+
                   <div className="rs-score-value">
                     <h2>
                       {repositories.length}{" "}
@@ -411,16 +469,18 @@ function Dashboard() {
                       automated health checks &amp; team sync.
                     </p>
                   </div>
+
                   <button className="rs-glow-button" onClick={openCreateModal}>
                     ＋ Create New Repository
                   </button>
                 </div>
               </div>
 
-              {/* COLUMN 2: Recent Repositories Card (Helios Watchlist Style) */}
+              {/* COLUMN 2: Recent Repositories */}
               <div className="rs-card rs-watchlist-card">
                 <div className="rs-card-header">
                   <h3>Recent Repositories</h3>
+
                   <div className="rs-filter-pills">
                     <span className="active">Active</span>
                     <span>Public</span>
@@ -454,6 +514,7 @@ function Dashboard() {
                               .slice(0, 2)
                               .toUpperCase()}
                           </div>
+
                           <div>
                             <strong>{repository.name}</strong>
                             <span>
@@ -471,6 +532,7 @@ function Dashboard() {
                           <span className="rs-vis-tag">
                             {repository.visibility || "Public"}
                           </span>
+
                           <div className="rs-repo-menu-wrap">
                             <button
                               className="rs-repo-menu"
@@ -495,6 +557,7 @@ function Dashboard() {
                                 >
                                   View repository
                                 </button>
+
                                 <button
                                   onClick={() => {
                                     setMenuRepository(null);
@@ -505,6 +568,7 @@ function Dashboard() {
                                 >
                                   Edit details
                                 </button>
+
                                 <button
                                   className="rs-delete-action"
                                   onClick={() =>
@@ -534,10 +598,11 @@ function Dashboard() {
                 </button>
               </div>
 
-              {/* COLUMN 3: 2x2 Workspace Metrics (Helios My Portfolio Style) */}
+              {/* COLUMN 3: Workspace Metrics */}
               <div className="rs-card rs-metrics-card">
                 <div className="rs-card-header">
                   <h3>Workspace Metrics</h3>
+
                   <button
                     className="rs-see-all-pill"
                     onClick={() => setActivePage("My Repositories")}
@@ -555,6 +620,7 @@ function Dashboard() {
                           {m.trend}
                         </span>
                       </div>
+
                       <div className="rs-metric-bottom">
                         <span className="rs-metric-tag">{m.tag}</span>
                         <span className="rs-metric-name">{m.label}</span>
@@ -614,16 +680,19 @@ function Dashboard() {
                       />
                     </linearGradient>
                   </defs>
+
                   <path
                     d="M0,125 Q120,85 240,110 T480,75 T660,55 T800,35 L800,170 L0,170 Z"
                     fill="url(#heliosPurpleGrad)"
                   />
+
                   <path
                     d="M0,125 Q120,85 240,110 T480,75 T660,55 T800,35"
                     fill="none"
                     stroke="#c084fc"
                     strokeWidth="2.5"
                   />
+
                   <line
                     x1="480"
                     y1="75"
@@ -633,6 +702,7 @@ function Dashboard() {
                     strokeDasharray="4 4"
                     strokeOpacity="0.5"
                   />
+
                   <circle
                     cx="480"
                     cy="75"
@@ -663,7 +733,7 @@ function Dashboard() {
             </section>
           </>
         ) : (
-          /* SUB-PAGES VIEW (My Repositories, Health Score, Settings, etc.) */
+          /* SUB-PAGES VIEW */
           <section className="rs-card rs-subpage-panel">
             <div className="rs-card-header">
               <div>
@@ -672,6 +742,7 @@ function Dashboard() {
                   Explore and manage your repositories in one place.
                 </p>
               </div>
+
               <button className="rs-glow-button" onClick={openCreateModal}>
                 ＋ Create Repository
               </button>
@@ -702,11 +773,13 @@ function Dashboard() {
                 <div className="rs-empty-icon">
                   {activePage === "Starred" ? "☆" : "▦"}
                 </div>
+
                 <h3>
                   {activePage === "Starred"
                     ? "No starred repositories"
                     : "Explore the Project Showcase"}
                 </h3>
+
                 <p>
                   {activePage === "Starred"
                     ? "Repositories you star will appear here."
@@ -716,19 +789,27 @@ function Dashboard() {
             ) : activePage === "Settings" ? (
               <div className="rs-settings-content">
                 <div className="rs-settings-avatar">
-                  {displayName.charAt(0).toUpperCase()}
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt="Profile"
+                      className="rs-avatar-image"
+                    />
+                  ) : (
+                    userInitial
+                  )}
                 </div>
+
                 <h3>Workspace Profile</h3>
+
                 <label className="rs-form-label">
                   Display name
                   <input value={displayName} readOnly />
                 </label>
+
                 <label className="rs-form-label">
                   Email address
-                  <input
-                    value={currentUser?.email || "nishitjp@outlook.com"}
-                    readOnly
-                  />
+                  <input value={currentUser?.email || ""} readOnly />
                 </label>
               </div>
             ) : (
@@ -760,6 +841,7 @@ function Dashboard() {
                             .slice(0, 2)
                             .toUpperCase()}
                         </div>
+
                         <div>
                           <strong>{repository.name}</strong>
                           <span>
@@ -778,6 +860,7 @@ function Dashboard() {
                         <span className="rs-vis-tag">
                           {repository.visibility || "Public"}
                         </span>
+
                         <div className="rs-repo-menu-wrap">
                           <button
                             className="rs-repo-menu"
@@ -791,6 +874,7 @@ function Dashboard() {
                           >
                             ⋮
                           </button>
+
                           {menuRepository === repository._id && (
                             <div className="rs-dropdown">
                               <button
@@ -800,6 +884,7 @@ function Dashboard() {
                               >
                                 View repository
                               </button>
+
                               <button
                                 className="rs-delete-action"
                                 onClick={() => deleteRepository(repository._id)}
@@ -818,6 +903,7 @@ function Dashboard() {
           </section>
         )}
 
+        {/* FOOTER */}
         <footer className="rs-footer">
           <span>© 2026 RepoSphere</span>
           <span>
@@ -916,6 +1002,7 @@ function Dashboard() {
                     onClick={() => setForm({ ...form, visibility })}
                   >
                     <span>{visibility === "Private" ? "♙" : "◎"}</span>
+
                     <span>
                       <strong>{visibility}</strong>
                       <small>
@@ -924,6 +1011,7 @@ function Dashboard() {
                           : "Visible to everyone"}
                       </small>
                     </span>
+
                     <span className="rs-radio-mark">
                       {form.visibility === visibility ? "●" : "○"}
                     </span>
