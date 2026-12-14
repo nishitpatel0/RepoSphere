@@ -20,18 +20,63 @@ export default function Signup() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Signup Form Validation
+  const validateForm = () => {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedName) {
+      setError("Please enter your full name.");
+      return false;
+    }
+
+    if (trimmedName.length < 2) {
+      setError("Name must contain at least 2 characters.");
+      return false;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!trimmedEmail || !emailPattern.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return false;
+    }
+
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return false;
+    }
+
+    if (!/[A-Z]/.test(password)) {
+      setError("Password must contain at least one uppercase letter.");
+      return false;
+    }
+
+    if (!/[a-z]/.test(password)) {
+      setError("Password must contain at least one lowercase letter.");
+      return false;
+    }
+
+    if (!/[0-9]/.test(password)) {
+      setError("Password must contain at least one number.");
+      return false;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return false;
+    }
+
+    return true;
+  };
+
+  // Create New Account
   const signup = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters long.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    if (!validateForm()) {
       return;
     }
 
@@ -60,15 +105,19 @@ export default function Signup() {
           "Account created! Please check your email to confirm your account, then sign in."
         );
       }
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(
+        err.message || "Something went wrong. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  // Google Signup
   const socialSignup = async () => {
     setError("");
+    setSuccess("");
     setGoogleLoading(true);
 
     try {
@@ -81,10 +130,12 @@ export default function Signup() {
 
       if (error) {
         setError(error.message);
-        setGoogleLoading(false);
       }
-    } catch {
-      setError("Google signup failed. Please try again.");
+    } catch (err) {
+      setError(
+        err.message || "Google signup failed. Please try again."
+      );
+    } finally {
       setGoogleLoading(false);
     }
   };
@@ -196,12 +247,12 @@ export default function Signup() {
             <p>Join RepoSphere and start building together</p>
           </header>
 
-          {/* GOOGLE SIGNUP ONLY */}
+          {/* GOOGLE SIGNUP */}
           <div className="rs-oauth">
             <button
               type="button"
               onClick={socialSignup}
-              disabled={googleLoading}
+              disabled={googleLoading || loading}
             >
               <svg
                 className="rs-google-icon"
@@ -225,6 +276,7 @@ export default function Signup() {
                   d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.9 14.9l6.9 5.3c1.6-4.7 6-8.1 11.2-8.1Z"
                 />
               </svg>
+
               {googleLoading
                 ? "Connecting to Google..."
                 : "Continue with Google"}
@@ -277,7 +329,7 @@ export default function Signup() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={8}
                 required
               />
               <button
@@ -303,7 +355,7 @@ export default function Signup() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={8}
                 required
               />
               <button
@@ -332,7 +384,7 @@ export default function Signup() {
             <button
               className="rs-login-submit"
               type="submit"
-              disabled={loading}
+              disabled={loading || googleLoading}
             >
               {loading ? "Creating account..." : "Create Account"}
               {!loading && <span>→</span>}

@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Signup from "./pages/Signup";
 import Login from "./pages/Login";
@@ -7,6 +8,9 @@ import RepositoryOverview from "./pages/RepositoryOverview";
 import FileView from "./pages/FileView";
 import CodeEditor from "./pages/CodeEditor";
 import UserProfile from "./pages/UserProfile";
+import ProjectShowcase from "./pages/ProjectShowcase";
+import ResetPassword from "./pages/ResetPassword";
+import Showcase from "./pages/Showcase";
 
 function App() {
   return (
@@ -25,10 +29,16 @@ function App() {
         {/* User Profile Page */}
         <Route path="/profile" element={<UserProfile />} />
 
+        {/* Student Project Showcase Page */}
+        <Route path="/showcase" element={<ProjectShowcase />} />
+
         {/* Repository Pages */}
         <Route path="/repository/:id" element={<RepositoryOverview />} />
         <Route path="/repository/:id/file/:fileId" element={<FileView />} />
         <Route path="/repository/:id/ide" element={<CodeEditor />} />
+        <Route path="/showcase" element={<Showcase />} />
+
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Redirect Unknown Routes */}
         <Route path="*" element={<Navigate to="/" replace />} />

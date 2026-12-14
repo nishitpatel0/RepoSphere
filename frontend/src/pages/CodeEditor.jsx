@@ -1,502 +1,846 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { supabase } from "../supabase";
+import logo from "../assets/Logo.png";
 import "./CodeEditor.css";
 
-export default function CodeEditor() {
+const API_URL = "https://hurricane-session-processors-elite.trycloudflare.com/api";
+const MAX_CONTENT_SIZE = 1048576;
+
+const readApiResponse = async (response) => {
+  const responseText = await response.text();
+  if (!responseText) return {};
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    throw new Error("Server returned an invalid response");
+  }
+};
+
+const getFileBadge = (name = "") => {
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (ext === "jsx" || ext === "tsx") return { label: "⚛", color: "#38bdf8" };
+  if (ext === "js" || ext === "ts") return { label: "JS", color: "#facc15" };
+  if (ext === "css") return { label: "CSS", color: "#a855f7" };
+  if (ext === "html") return { label: "<>", color: "#f97316" };
+  if (ext === "py") return { label: "PY", color: "#34d399" };
+  if (ext === "md") return { label: "MD", color: "#c084fc" };
+  return { label: "📄", color: "#94a3b8" };
+};
+
+export default function RepoIDE() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const searchInputRef = useRef(null);
 
+  const [currentUser, setCurrentUser] = useState(null);
   const [repository, setRepository] = useState(null);
   const [files, setFiles] = useState([]);
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [code, setCode] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activePane, setActivePane] = useState("left");
+
+  // Left & Right Pane Tabs + Active File IDs
+  const [leftTabs, setLeftTabs] = useState([]);
+  const [leftActiveId, setLeftActiveId] = useState("");
+  const [rightTabs, setRightTabs] = useState([]);
+  const [rightActiveId, setRightActiveId] = useState("");
+
+  // Local edited contents keyed by file._id
+  const [drafts, setDrafts] = useState({});
+  const [dirtyIds, setDirtyIds] = useState(new Set());
+
+  // Cursor status
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
-  const [bottomTab, setBottomTab] = useState("TERMINAL");
-  const [terminalLogs, setTerminalLogs] = useState([
-    "$ RepoSphere IDE initialized.",
-    "$ Ready to edit and commit changes.",
-  ]);
-  const [runOutput, setRunOutput] = useState([]);
 
-  const [showNewModal, setShowNewModal] = useState(false);
-  const [newItemType, setNewItemType] = useState("file");
-  const [newItemName, setNewItemName] = useState("");
-  const [newItemPath, setNewItemPath] = useState("src");
-
-  const [showCommitModal, setShowCommitModal] = useState(false);
+  // Commit bar & modals
   const [commitMessage, setCommitMessage] = useState("");
+  const [committing, setCommitting] = useState(false);
+  const [showNewFileModal, setShowNewFileModal] = useState(false);
+  const [newFileName, setNewFileName] = useState("");
+  const [newFilePath, setNewFilePath] = useState("");
+  const [newFileLang, setNewFileLang] = useState("JavaScript");
+  const [creatingFile, setCreatingFile] = useState(false);
 
+  // Terminal / Output / Live Preview drawer
+  const [bottomDrawer, setBottomDrawer] = useState("closed"); // 'closed' | 'terminal' | 'output' | 'preview'
+  const [previewHtml, setPreviewHtml] = useState("");
+  const [terminalLogs, setTerminalLogs] = useState([
+    "$ RepoSphere Dual-Pane IDE initialized.",
+  ]);
+
+  const appendLog = (msg) => {
+    setTerminalLogs((prev) => [...prev, msg]);
+  };
+
+  // Ctrl + K shortcut for command search
   useEffect(() => {
-    const loadWorkspace = async () => {
-      try {
-        setLoading(true);
-        const [repoRes, filesRes] = await Promise.all([
-          fetch(`http://localhost:5000/api/repositories/${id}`),
-          fetch(`http://localhost:5000/api/files/repository/${id}`),
-        ]);
-
-        const repoData = await repoRes.json();
-        const filesData = await filesRes.json();
-
-        if (repoRes.ok) setRepository(repoData.repository);
-        if (filesRes.ok) {
-          setFiles(filesData);
-          if (filesData.length > 0) {
-            setSelectedFile(filesData[0]);
-            setCode(filesData[0].content || "");
-          }
-        }
-      } catch (err) {
-        addTerminalLog(`Error loading workspace: ${err.message}`);
-      } finally {
-        setLoading(false);
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
       }
     };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
-    loadWorkspace();
-  }, [id]);
-
-  const addTerminalLog = (msg) => {
-    setTerminalLogs((prev) => [...prev, `$ ${msg}`]);
-  };
-
-  const handleSelectFile = (file) => {
-    setSelectedFile(file);
-    setCode(file.content || "");
-    setCursorPos({ line: 1, col: 1 });
-  };
-
-  const handleSave = async () => {
-    if (!selectedFile) return;
+  const fetchWorkspace = useCallback(async () => {
     try {
-      setSaving(true);
-      const response = await fetch(
-        `http://localhost:5000/api/files/${selectedFile._id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: selectedFile.name,
-            path: selectedFile.path,
-            language: selectedFile.language,
-            content: code,
-          }),
-        }
-      );
+      setLoading(true);
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-      const updated = await response.json();
-      if (!response.ok) throw new Error(updated.message || "Save failed");
+      if (!user) {
+        navigate("/login");
+        return;
+      }
+      setCurrentUser(user);
 
-      setSelectedFile(updated);
-      setFiles((prev) => prev.map((f) => (f._id === updated._id ? updated : f)));
-      addTerminalLog(`File '${updated.name}' saved successfully.`);
+      const [repoRes, filesRes] = await Promise.all([
+        fetch(`${API_URL}/repositories/${id}`),
+        fetch(`${API_URL}/files/repository/${id}`),
+      ]);
+
+      const repoData = await readApiResponse(repoRes);
+      const filesData = await readApiResponse(filesRes);
+
+      if (!repoRes.ok) throw new Error(repoData.message || "Repo not found");
+
+      setRepository(repoData.repository);
+      const fileList = Array.isArray(filesData) ? filesData : [];
+      setFiles(fileList);
+
+      const initialDrafts = {};
+      fileList.forEach((f) => {
+        initialDrafts[f._id] = f.content || "";
+      });
+      setDrafts(initialDrafts);
+
+      if (fileList.length > 0) {
+        setLeftTabs([fileList[0]._id]);
+        setLeftActiveId(fileList[0]._id);
+      }
+      if (fileList.length > 1) {
+        setRightTabs([fileList[1]._id]);
+        setRightActiveId(fileList[1]._id);
+      }
     } catch (err) {
-      addTerminalLog(`Save error: ${err.message}`);
+      appendLog(`$ Error: ${err.message}`);
     } finally {
-      setSaving(false);
+      setLoading(false);
+    }
+  }, [id, navigate]);
+
+  useEffect(() => {
+    fetchWorkspace();
+  }, [fetchWorkspace]);
+
+  const openFileInActivePane = (fileId) => {
+    if (activePane === "left") {
+      setLeftTabs((prev) => (prev.includes(fileId) ? prev : [...prev, fileId]));
+      setLeftActiveId(fileId);
+    } else {
+      setRightTabs((prev) => (prev.includes(fileId) ? prev : [...prev, fileId]));
+      setRightActiveId(fileId);
     }
   };
 
-  const handleCreateItem = async (e) => {
-    e.preventDefault();
-    if (!newItemName.trim()) return;
+  const closeTab = (e, pane, fileId) => {
+    e.stopPropagation();
+    if (pane === "left") {
+      const updated = leftTabs.filter((tid) => tid !== fileId);
+      setLeftTabs(updated);
+      if (leftActiveId === fileId) {
+        setLeftActiveId(updated[updated.length - 1] || "");
+      }
+    } else {
+      const updated = rightTabs.filter((tid) => tid !== fileId);
+      setRightTabs(updated);
+      if (rightActiveId === fileId) {
+        setRightActiveId(updated[updated.length - 1] || "");
+      }
+    }
+  };
 
-    const finalName =
-      newItemType === "folder" ? ".gitkeep" : newItemName.trim();
-    const finalPath =
-      newItemType === "folder"
-        ? newItemName.trim()
-        : newItemPath.trim();
+  const handleCodeChange = (fileId, value, targetEl) => {
+    setDrafts((prev) => ({ ...prev, [fileId]: value }));
+    setDirtyIds((prev) => new Set(prev).add(fileId));
+
+    if (targetEl) {
+      const pos = targetEl.selectionStart || 0;
+      const before = value.slice(0, pos).split("\n");
+      setCursorPos({
+        line: before.length,
+        col: before[before.length - 1].length + 1,
+      });
+    }
+  };
+
+  const handleCancelChanges = () => {
+    const resetDrafts = {};
+    files.forEach((f) => {
+      resetDrafts[f._id] = f.content || "";
+    });
+    setDrafts(resetDrafts);
+    setDirtyIds(new Set());
+    setCommitMessage("");
+    appendLog("$ Reverted unsaved changes.");
+  };
+
+  const handleCommitAndPush = async () => {
+    const cleanMsg = commitMessage.trim();
+    if (!cleanMsg) {
+      setBottomDrawer("terminal");
+      appendLog("$ Error: Commit message is required before committing.");
+      return;
+    }
+
+    const modifiedIds = Array.from(dirtyIds);
+    const targetIds =
+      modifiedIds.length > 0
+        ? modifiedIds
+        : [leftActiveId, rightActiveId].filter(Boolean);
+
+    if (targetIds.length === 0) {
+      setBottomDrawer("terminal");
+      appendLog("$ Nothing to commit.");
+      return;
+    }
 
     try {
-      const response = await fetch("http://localhost:5000/api/files", {
+      setCommitting(true);
+
+      for (const fId of targetIds) {
+        const content = drafts[fId] ?? "";
+        if (new TextEncoder().encode(content).length > MAX_CONTENT_SIZE) {
+          throw new Error("One of the files exceeds 1 MB limit.");
+        }
+
+        const saveRes = await fetch(`${API_URL}/files/${fId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content }),
+        });
+
+        const saveData = await readApiResponse(saveRes);
+        if (!saveRes.ok) {
+          throw new Error(saveData.message || "Failed to save file");
+        }
+      }
+
+      const displayName =
+        currentUser?.user_metadata?.full_name ||
+        currentUser?.user_metadata?.name ||
+        "Nishit Patel";
+
+      const commitRes = await fetch(`${API_URL}/commits`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repository: id,
+          message: cleanMsg,
+          author: currentUser?.id,
+          email: currentUser?.email,
+          username: displayName,
+          files: targetIds,
+        }),
+      });
+
+      const commitData = await readApiResponse(commitRes);
+      if (!commitRes.ok) {
+        throw new Error(commitData.message || "Commit failed");
+      }
+
+      setFiles((prev) =>
+        prev.map((f) =>
+          targetIds.includes(f._id) ? { ...f, content: drafts[f._id] } : f
+        )
+      );
+      setDirtyIds(new Set());
+      setCommitMessage("");
+      appendLog(`$ Committed & pushed to main: "${cleanMsg}"`);
+    } catch (err) {
+      setBottomDrawer("terminal");
+      appendLog(`$ Commit Error: ${err.message}`);
+    } finally {
+      setCommitting(false);
+    }
+  };
+
+  const handleCreateNewFile = async (e) => {
+    e.preventDefault();
+    const cleanName = newFileName.trim();
+    if (!cleanName) return;
+
+    try {
+      setCreatingFile(true);
+      const res = await fetch(`${API_URL}/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           repositoryId: id,
-          name: finalName,
-          path: finalPath,
-          content: newItemType === "folder" ? "" : `// ${finalName}\n`,
-          language: finalName.split(".").pop() || "Text",
+          name: cleanName,
+          path: newFilePath.trim(),
+          content: `// ${cleanName}\n`,
+          language: newFileLang,
         }),
       });
 
-      const created = await response.json();
-      if (!response.ok) throw new Error(created.message || "Creation failed");
+      const data = await readApiResponse(res);
+      if (!res.ok) throw new Error(data.message || "Failed to create file");
 
+      const created = data.file || data;
       setFiles((prev) => [...prev, created]);
-      setSelectedFile(created);
-      setCode(created.content || "");
-      addTerminalLog(
-        `Created ${newItemType}: ${finalPath ? `${finalPath}/` : ""}${finalName}`
-      );
-      setNewItemName("");
-      setShowNewModal(false);
+      setDrafts((prev) => ({ ...prev, [created._id]: created.content || "" }));
+      setDirtyIds((prev) => new Set(prev).add(created._id));
+      openFileInActivePane(created._id);
+
+      setNewFileName("");
+      setNewFilePath("");
+      setShowNewFileModal(false);
+      appendLog(`$ Created new file: ${created.name}`);
     } catch (err) {
-      addTerminalLog(`Error: ${err.message}`);
+      setBottomDrawer("terminal");
+      appendLog(`$ Error: ${err.message}`);
+    } finally {
+      setCreatingFile(false);
     }
   };
 
-  
-const handleCommitSubmit = async (e) => {
-  e.preventDefault();
+  const handleRunCode = async () => {
+    const activeId = activePane === "left" ? leftActiveId : rightActiveId;
+    const activeFile = files.find((f) => f._id === activeId);
 
-  if (!commitMessage.trim()) return;
-
-  try {
-    await handleSave();
-
-    const response = await fetch("http://localhost:5000/api/commits", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        message: commitMessage.trim(),
-        repository: id,
-        author: "6a797a52d1d880894f85ffe2",
-        files: selectedFile ? [selectedFile._id] : [],
-      }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Commit failed");
+    if (!activeFile) {
+      setBottomDrawer("output");
+      appendLog("$ No active file selected to run.");
+      return;
     }
 
-    addTerminalLog(`Commit created successfully: "${commitMessage.trim()}"`);
+    const code = drafts[activeFile._id] ?? activeFile.content ?? "";
+    const ext = activeFile.name.split(".").pop()?.toLowerCase();
 
-    setCommitMessage("");
-    setShowCommitModal(false);
-  } catch (err) {
-    addTerminalLog(`Commit error: ${err.message}`);
-  }
-};
+    // 1. HTML or CSS -> Live Browser Preview
+    if (ext === "html" || ext === "css") {
+      const htmlFile =
+        ext === "html"
+          ? { ...activeFile, content: code }
+          : files.find((f) => f.name.toLowerCase().endsWith(".html"));
 
+      const allCss = files
+        .filter((f) => f.name.toLowerCase().endsWith(".css"))
+        .map((f) =>
+          f._id === activeFile._id ? code : drafts[f._id] ?? f.content ?? ""
+        )
+        .join("\n");
 
-  const handleRunCode = () => {
-    setBottomTab("OUTPUT");
-    const logs = [];
-    const customConsole = {
-      log: (...args) => logs.push(args.map((a) => String(a)).join(" ")),
-      error: (...args) => logs.push("Error: " + args.map((a) => String(a)).join(" ")),
-    };
+      const baseHtml =
+        htmlFile?.content ||
+        `<div style="font-family:sans-serif;padding:20px;background:#0a090e;color:#f4f4f6;"><h2>CSS Preview Active</h2><p>Add an index.html file to preview full markup.</p></div>`;
 
+      const combinedDoc = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>${allCss}</style>
+</head>
+<body>
+  ${baseHtml}
+</body>
+</html>`;
+
+      setPreviewHtml(combinedDoc);
+      setBottomDrawer("preview");
+      appendLog(`$ Rendered Live Preview for ${activeFile.name}`);
+      return;
+    }
+
+    // 2. JavaScript -> Real Sandbox Console Execution
+    if (ext === "js") {
+      setBottomDrawer("output");
+      appendLog(`$ node ${activeFile.name}`);
+      const captured = [];
+      const customConsole = {
+        log: (...args) =>
+          captured.push(
+            args
+              .map((a) =>
+                typeof a === "object" ? JSON.stringify(a) : String(a)
+              )
+              .join(" ")
+          ),
+        warn: (...args) => captured.push("[WARN] " + args.join(" ")),
+        error: (...args) => captured.push("[ERROR] " + args.join(" ")),
+      };
+
+      try {
+        const fn = new Function("console", code);
+        const result = fn(customConsole);
+        if (captured.length > 0) {
+          captured.forEach((line) => appendLog(`  ${line}`));
+        }
+        if (result !== undefined) {
+          appendLog(`← ${String(result)}`);
+        }
+        if (captured.length === 0 && result === undefined) {
+          appendLog("✓ Executed with no console output.");
+        }
+      } catch (err) {
+        appendLog(`✖ Runtime Error: ${err.message}`);
+      }
+      return;
+    }
+
+    // 3. Python / Other Languages -> Call Backend /api/execute
+    setBottomDrawer("output");
+    appendLog(`$ Running ${activeFile.name}...`);
     try {
-      const fn = new Function("console", code);
-      fn(customConsole);
-      if (logs.length === 0) logs.push("Process exited with code 0 (No output).");
+      const res = await fetch(`${API_URL}/execute`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: ext || activeFile.language,
+          code,
+          fileName: activeFile.name,
+        }),
+      });
+
+      const data = await readApiResponse(res);
+      if (!res.ok) {
+        throw new Error(data.message || "Execution service unavailable");
+      }
+
+      const outText = (data.output || data.stdout || "").trim();
+      if (outText) {
+        outText.split("\n").forEach((line) => appendLog(`  ${line}`));
+      } else {
+        appendLog("✓ Program finished with empty output.");
+      }
     } catch (err) {
-      logs.push(`Runtime Error: ${err.message}`);
-    }
-    setRunOutput(logs);
-  };
-
-  const updateCursorPosition = (e) => {
-    const textBefore = e.target.value.substring(0, e.target.selectionStart);
-    const lines = textBefore.split("\n");
-    setCursorPos({
-      line: lines.length,
-      col: lines[lines.length - 1].length + 1,
-    });
-  };
-
-  const handleKeyDown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-      e.preventDefault();
-      handleSave();
-    }
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const start = e.target.selectionStart;
-      const end = e.target.selectionEnd;
-      const updated = code.substring(0, start) + "    " + code.substring(end);
-      setCode(updated);
-      setTimeout(() => {
-        e.target.selectionStart = e.target.selectionEnd = start + 4;
-      }, 0);
+      appendLog(`✖ ${err.message}`);
     }
   };
 
-  const extractOutlineFunctions = (sourceCode) => {
-    const regex = /function\s+([a-zA-Z0-9_$]+\s*\([^)]*\))|const\s+([a-zA-Z0-9_$]+)\s*=\s*\([^)]*\)\s*=>/g;
-    const matches = [];
-    let match;
-    while ((match = regex.exec(sourceCode)) !== null) {
-      matches.push(match[1] || `${match[2]}()`);
-    }
-    return matches;
-  };
+  const getFileById = (fId) => files.find((f) => f._id === fId);
 
-  if (loading) {
+  const filteredFiles = files.filter((f) =>
+    `${f.path || ""}/${f.name}`
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase().trim())
+  );
+
+  const displayName =
+    currentUser?.user_metadata?.full_name ||
+    currentUser?.user_metadata?.name ||
+    "Nishit Patel";
+  const avatarUrl = currentUser?.user_metadata?.avatar_url || "";
+
+  const activeFileObj = getFileById(
+    activePane === "left" ? leftActiveId : rightActiveId
+  );
+
+  const modifiedNames = Array.from(dirtyIds)
+    .map((fid) => getFileById(fid)?.name)
+    .filter(Boolean);
+
+  const renderEditorPane = (paneKey, tabs, activeId) => {
+    const fileObj = getFileById(activeId);
+    const codeText = fileObj ? drafts[fileObj._id] ?? "" : "";
+    const lines = codeText.split("\n");
+    const isFocused = activePane === paneKey;
+
     return (
-      <div className="ide-full-loading">
-        <div className="ide-spinner"></div>
-        <p>Loading RepoSphere IDE...</p>
-      </div>
-    );
-  }
+      <div
+        className={`dual-pane-card ${isFocused ? "pane-focused" : ""}`}
+        onClick={() => setActivePane(paneKey)}
+      >
+        <div className="dual-pane-tabs">
+          {tabs.length === 0 ? (
+            <span className="dual-empty-tab">No file open</span>
+          ) : (
+            tabs.map((tid) => {
+              const tabFile = getFileById(tid);
+              if (!tabFile) return null;
+              const badge = getFileBadge(tabFile.name);
+              const isTabActive = tid === activeId;
+              const isDirty = dirtyIds.has(tid);
 
-  const outlineFunctions = extractOutlineFunctions(code);
-  const totalLines = (code || "").split("\n").length;
-
-  return (
-    <div className="rs-ide-page">
-      <header className="rs-ide-topbar">
-        <div className="rs-ide-left-nav">
-          <button
-            className="rs-ide-back"
-            onClick={() => navigate(`/repository/${id}`)}
-          >
-            ← Overview
-          </button>
-          <div className="rs-ide-breadcrumbs">
-            <span className="repo-pill">📁 {repository?.name || "Repository"}</span>
-            {selectedFile?.path && (
-              <>
-                <span>/</span>
-                <span>{selectedFile.path}</span>
-              </>
-            )}
-            {selectedFile && (
-              <>
-                <span>/</span>
-                <strong>{selectedFile.name}</strong>
-              </>
-            )}
-          </div>
+              return (
+                <button
+                  key={tid}
+                  className={`dual-tab-btn ${isTabActive ? "active" : ""}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActivePane(paneKey);
+                    if (paneKey === "left") setLeftActiveId(tid);
+                    else setRightActiveId(tid);
+                  }}
+                >
+                  <span style={{ color: badge.color, fontWeight: 700 }}>
+                    {badge.label}
+                  </span>
+                  <span>{tabFile.name}</span>
+                  {isDirty && <span className="dirty-dot">●</span>}
+                  <span
+                    className="tab-close-x"
+                    onClick={(e) => closeTab(e, paneKey, tid)}
+                  >
+                    ×
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
 
-        <div className="rs-ide-git-actions">
-          <button className="git-btn primary-save" onClick={handleSave} disabled={saving}>
-            💾 {saving ? "Saving..." : "Save"}
-          </button>
-          <button
-            className="git-btn"
-            onClick={() => addTerminalLog(`Staged ${selectedFile?.name || "changes"} for commit.`)}
-          >
-            ＋ Add
-          </button>
-          <button className="git-btn" onClick={() => setShowCommitModal(true)}>
-            ✓ Commit
-          </button>
-          <button
-            className="git-btn"
-            onClick={() => addTerminalLog("Already up to date with origin/main.")}
-          >
-            ↓ Pull
-          </button>
-          <button
-            className="git-btn accent-push"
-            onClick={() => addTerminalLog("Pushed commits to origin/main successfully.")}
-          >
-            ↑ Push
-          </button>
-          <button className="git-btn run-code-btn" onClick={handleRunCode}>
-            ▶ Run
-          </button>
-        </div>
-      </header>
-
-      <div className="rs-ide-body">
-        <aside className="rs-ide-explorer">
-          <div className="panel-title">EXPLORER</div>
-          <div className="explorer-repo-name">
-            ▾ {(repository?.name || "PROJECT").toUpperCase()}
-          </div>
-
-          <div className="explorer-tree">
-            {files.map((file) => (
-              <div
-                key={file._id}
-                className={`tree-file-row ${
-                  selectedFile?._id === file._id ? "active" : ""
-                }`}
-                onClick={() => handleSelectFile(file)}
-              >
-                <span className="file-icon">📄</span>
-                <span className="file-label">
-                  {file.path ? `${file.path}/${file.name}` : file.name}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="explorer-footer-btns">
-            <button
-              onClick={() => {
-                setNewItemType("file");
-                setShowNewModal(true);
-              }}
-            >
-              + New File
-            </button>
-            <button
-              onClick={() => {
-                setNewItemType("folder");
-                setShowNewModal(true);
-              }}
-            >
-              + New Folder
-            </button>
-          </div>
-        </aside>
-
-        <main className="rs-ide-center">
-          <div className="editor-tabs-bar">
-            {selectedFile && (
-              <div className="open-file-tab">
-                <span>📄 {selectedFile.name}</span>
-                <span className="tab-close">×</span>
-              </div>
-            )}
-          </div>
-
-          <div className="code-area-wrapper">
-            <div className="code-gutter">
-              {Array.from({ length: totalLines }).map((_, i) => (
-                <div key={i}>{i + 1}</div>
+        {fileObj ? (
+          <div className="dual-editor-area">
+            <div className="dual-gutter" id={`gutter-${paneKey}`}>
+              {lines.map((_, idx) => (
+                <div key={idx} className="dual-line-num">
+                  {idx + 1}
+                </div>
               ))}
             </div>
 
             <textarea
-              className="code-textarea"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                updateCursorPosition(e);
-              }}
-              onClick={updateCursorPosition}
-              onKeyUp={updateCursorPosition}
-              onKeyDown={handleKeyDown}
+              className="dual-code-textarea"
+              value={codeText}
               spellCheck="false"
-              placeholder="// Start coding here..."
+              onScroll={(e) => {
+                const gutter = document.getElementById(`gutter-${paneKey}`);
+                if (gutter) gutter.scrollTop = e.target.scrollTop;
+              }}
+              onFocus={() => setActivePane(paneKey)}
+              onChange={(e) =>
+                handleCodeChange(fileObj._id, e.target.value, e.target)
+              }
+              onClick={(e) =>
+                handleCodeChange(fileObj._id, e.target.value, e.target)
+              }
+              onKeyUp={(e) =>
+                handleCodeChange(fileObj._id, e.target.value, e.target)
+              }
             />
           </div>
+        ) : (
+          <div className="dual-empty-workspace">
+            <p>Select a file from Explorer to open in {paneKey} pane</p>
+          </div>
+        )}
+      </div>
+    );
+  };
 
-          <div className="editor-statusbar">
-            <span>Ready</span>
-            <div className="statusbar-right">
-              <span>Ln {cursorPos.line}, Col {cursorPos.col}</span>
-              <span>Spaces: 4</span>
-              <span>UTF-8</span>
-              <span>{selectedFile?.language || "JavaScript"}</span>
-            </div>
+  if (loading) {
+    return (
+      <div className="ide-loading-screen">
+        <div className="ide-spinner"></div>
+        <p>Loading RepoSphere Dual-Pane IDE...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dual-ide-shell">
+      {/* Top Bar */}
+      <header className="dual-topbar">
+        <div className="dual-topbar-left">
+          <button
+            className="dual-brand-btn"
+            onClick={() => navigate(`/repository/${id}`)}
+          >
+            <img src={logo} alt="RepoSphere" className="dual-logo" />
+            <span className="dual-brand-name">
+              Repo<span>Sphere</span>
+            </span>
+          </button>
+
+          <div className="dual-breadcrumb">
+            <span onClick={() => navigate("/dashboard")}>Workspace</span>
+            <span>/</span>
+            <span onClick={() => navigate("/dashboard")}>My Repositories</span>
+            <span>/</span>
+            <strong onClick={() => navigate(`/repository/${id}`)}>
+              {repository?.name || "Repository"}
+            </strong>
+            <span className="dual-active-pill">
+              <span className="green-dot"></span> Active
+            </span>
+          </div>
+        </div>
+
+        <div className="dual-search-wrap">
+          <span>🔍</span>
+          <input
+            ref={searchInputRef}
+            type="text"
+            placeholder="Search files or run commands (Ctrl+K)"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="dual-topbar-right">
+          <div className="dual-branch-badge">
+            <span>⑂</span> main ▾
           </div>
 
-          <div className="rs-ide-bottom-panel">
-            <div className="bottom-tabs">
-              {["TERMINAL", "PROBLEMS", "OUTPUT"].map((tab) => (
-                <button
-                  key={tab}
-                  className={bottomTab === tab ? "active" : ""}
-                  onClick={() => setBottomTab(tab)}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
+          <button className="dual-run-btn" onClick={handleRunCode}>
+            ▶ Run Code
+          </button>
 
-            <div className="bottom-content">
-              {bottomTab === "TERMINAL" &&
-                terminalLogs.map((log, i) => (
-                  <div key={i} className="log-row">
-                    {log}
-                  </div>
-                ))}
-
-              {bottomTab === "PROBLEMS" && (
-                <div className="log-row muted">No problems have been detected in the workspace.</div>
+          <div
+            className="dual-user-chip"
+            onClick={() => navigate("/profile")}
+            title={displayName}
+          >
+            <div className="dual-user-avatar">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={displayName} />
+              ) : (
+                displayName.charAt(0).toUpperCase()
               )}
-
-              {bottomTab === "OUTPUT" &&
-                (runOutput.length === 0 ? (
-                  <div className="log-row muted">Click "▶ Run" in the top bar to see output.</div>
-                ) : (
-                  runOutput.map((out, i) => (
-                    <div key={i} className="log-row output-highlight">
-                      &gt; {out}
-                    </div>
-                  ))
-                ))}
             </div>
+            <span>{displayName}</span>
           </div>
-        </main>
+        </div>
+      </header>
 
-        <aside className="rs-ide-outline">
-          <div className="panel-title">OUTLINE</div>
-          <div className="outline-list">
-            {outlineFunctions.length === 0 ? (
-              <div className="outline-empty">No functions detected</div>
-            ) : (
-              outlineFunctions.map((fn, idx) => (
-                <div key={idx} className="outline-item">
-                  <span className="fn-badge">ƒ</span>
-                  <span>{fn}</span>
-                </div>
-              ))
-            )}
+      {/* Main Split Workspace */}
+      <div className="dual-main-grid">
+        {/* Left Explorer */}
+        <aside className="dual-explorer">
+          <div className="dual-explorer-header">
+            <span>
+              EXPLORER - {(repository?.name || "PROJECT").toUpperCase()}
+            </span>
+          </div>
+
+          <div className="dual-explorer-actions">
+            <button onClick={() => setShowNewFileModal(true)}>
+              + New File
+            </button>
+            <button onClick={() => navigate(`/repository/${id}`)}>
+              ← Overview
+            </button>
+          </div>
+
+          <div className="dual-file-list">
+            {filteredFiles.map((file) => {
+              const badge = getFileBadge(file.name);
+              const isSelected =
+                file._id === leftActiveId || file._id === rightActiveId;
+
+              return (
+                <button
+                  key={file._id}
+                  className={`dual-file-item ${isSelected ? "selected" : ""}`}
+                  onClick={() => openFileInActivePane(file._id)}
+                >
+                  <span
+                    className="dual-file-badge"
+                    style={{ color: badge.color }}
+                  >
+                    {badge.label}
+                  </span>
+                  <span className="dual-file-label">
+                    {file.path ? `${file.path}/${file.name}` : file.name}
+                  </span>
+                  {dirtyIds.has(file._id) && (
+                    <span className="dirty-dot">●</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </aside>
-      </div>
 
-      {showNewModal && (
-        <div className="ide-modal-backdrop">
-          <form className="ide-modal" onSubmit={handleCreateItem}>
-            <h3>Create New {newItemType === "file" ? "File" : "Folder"}</h3>
-            <label>{newItemType === "file" ? "File Name" : "Folder Name"}</label>
-            <input
-              type="text"
-              placeholder={newItemType === "file" ? "e.g. calculator.js" : "e.g. utils"}
-              value={newItemName}
-              onChange={(e) => setNewItemName(e.target.value)}
-              autoFocus
-            />
-            {newItemType === "file" && (
-              <>
-                <label>Folder Path (Optional)</label>
-                <input
-                  type="text"
-                  placeholder="e.g. src"
-                  value={newItemPath}
-                  onChange={(e) => setNewItemPath(e.target.value)}
-                />
-              </>
-            )}
-            <div className="modal-btns">
-              <button type="button" onClick={() => setShowNewModal(false)}>
-                Cancel
+        {/* Right Area: Dual Panes + Bottom Commit Bar */}
+        <section className="dual-right-workspace">
+          <div className="dual-editors-split">
+            {renderEditorPane("left", leftTabs, leftActiveId)}
+            {renderEditorPane("right", rightTabs, rightActiveId)}
+          </div>
+
+          {/* Glowing Purple Commit Card */}
+          <div className="dual-commit-card">
+            <div className="dual-commit-status">
+              <span>⚡</span>
+              <strong>
+                {modifiedNames.length > 0
+                  ? `Ready to commit ${modifiedNames.join(" and ")}`
+                  : activeFileObj
+                    ? `Editing ${activeFileObj.name}`
+                    : "Select or edit a file to commit"}
+              </strong>
+            </div>
+
+            <label className="dual-commit-label">
+              Commit message * (e.g., feat: redesign header with purple theme)
+            </label>
+
+            <div className="dual-commit-row">
+              <input
+                type="text"
+                placeholder="feat: update layout and styles"
+                maxLength={200}
+                value={commitMessage}
+                onChange={(e) => setCommitMessage(e.target.value)}
+              />
+
+              <button
+                className="dual-commit-btn"
+                onClick={handleCommitAndPush}
+                disabled={committing}
+              >
+                {committing ? "Committing..." : "✓ Commit & Push (main)"}
               </button>
-              <button type="submit" className="confirm-btn">
-                Create
+
+              <button
+                className="dual-cancel-btn"
+                onClick={handleCancelChanges}
+                disabled={committing}
+              >
+                Cancel
               </button>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
 
-      {showCommitModal && (
-        <div className="ide-modal-backdrop">
-          <form className="ide-modal" onSubmit={handleCommitSubmit}>
-            <h3>Commit Changes to main</h3>
-            <label>Commit Message</label>
+          {/* Collapsible Output / Terminal / Live Preview Drawer */}
+          {bottomDrawer !== "closed" && (
+            <div className="dual-drawer-box">
+              <div className="dual-drawer-head">
+                <div className="dual-drawer-tabs">
+                  <button
+                    className={bottomDrawer === "terminal" ? "active" : ""}
+                    onClick={() => setBottomDrawer("terminal")}
+                  >
+                    Terminal
+                  </button>
+                  <button
+                    className={bottomDrawer === "output" ? "active" : ""}
+                    onClick={() => setBottomDrawer("output")}
+                  >
+                    Output
+                  </button>
+                  <button
+                    className={bottomDrawer === "preview" ? "active" : ""}
+                    onClick={() => setBottomDrawer("preview")}
+                  >
+                    Live Preview
+                  </button>
+                </div>
+                <button
+                  className="dual-drawer-close"
+                  onClick={() => setBottomDrawer("closed")}
+                >
+                  ×
+                </button>
+              </div>
+
+              {bottomDrawer === "preview" ? (
+                <iframe
+                  title="RepoSphere Live Preview"
+                  srcDoc={previewHtml}
+                  sandbox="allow-scripts"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    border: "none",
+                    background: "#ffffff",
+                  }}
+                />
+              ) : (
+                <div className="dual-drawer-body">
+                  {terminalLogs.map((log, i) => (
+                    <div key={i}>{log}</div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Bottom Status Bar */}
+      <footer className="dual-statusbar">
+        <div className="dual-status-left">
+          <span>⑂ main</span>
+          <span>
+            Ln {cursorPos.line}, Col {cursorPos.col}
+          </span>
+          <span>Spaces: 2</span>
+          <span>UTF-8</span>
+          <span>{activeFileObj?.language || "JavaScript React"}</span>
+        </div>
+
+        <div className="dual-status-right">
+          <button onClick={() => setBottomDrawer("terminal")}>Terminal</button>
+          <button onClick={() => setBottomDrawer("output")}>Output</button>
+          <button onClick={() => setBottomDrawer("preview")}>
+            Live Preview
+          </button>
+          <span className="status-log-preview">
+            {terminalLogs[terminalLogs.length - 1]}
+          </span>
+        </div>
+      </footer>
+
+      {/* New File Modal */}
+      {showNewFileModal && (
+        <div
+          className="dual-modal-overlay"
+          onClick={() => setShowNewFileModal(false)}
+        >
+          <form
+            className="dual-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleCreateNewFile}
+          >
+            <h3>Create New File in IDE</h3>
+
+            <label>File Name *</label>
             <input
               type="text"
-              placeholder="Update functions and improve structure"
-              value={commitMessage}
-              onChange={(e) => setCommitMessage(e.target.value)}
-              autoFocus
+              required
+              placeholder="e.g. Navbar.jsx"
+              value={newFileName}
+              onChange={(e) => setNewFileName(e.target.value)}
             />
-            <div className="modal-btns">
-              <button type="button" onClick={() => setShowCommitModal(false)}>
+
+            <label>Folder Path (Optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. src"
+              value={newFilePath}
+              onChange={(e) => setNewFilePath(e.target.value)}
+            />
+
+            <label>Language</label>
+            <input
+              type="text"
+              value={newFileLang}
+              onChange={(e) => setNewFileLang(e.target.value)}
+            />
+
+            <div className="dual-modal-btns">
+              <button
+                type="button"
+                className="dual-cancel-btn"
+                onClick={() => setShowNewFileModal(false)}
+              >
                 Cancel
               </button>
-              <button type="submit" className="confirm-btn">
-                Commit
+              <button
+                type="submit"
+                className="dual-commit-btn"
+                disabled={creatingFile}
+              >
+                {creatingFile ? "Creating..." : "Create File"}
               </button>
             </div>
           </form>

@@ -8,7 +8,7 @@
 .rs-app {
   display: flex;
   min-height: 100vh;
-  background-color: #0b0a0f;
+  background-color: #0a090e;
   color: #f4f4f6;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   padding: 14px;
@@ -29,33 +29,33 @@
 }
 
 .rs-brand {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 10px;
-  background: none;
+  background: transparent;
   border: none;
-  color: #fff;
-  font-size: 19px;
-  font-weight: 700;
-  cursor: pointer;
   padding: 4px 10px;
   margin-bottom: 28px;
+  cursor: pointer;
 }
 
-.rs-brand-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #9333ea, #6366f1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  box-shadow: 0 0 18px rgba(168, 85, 247, 0.45);
+.rs-brand-logo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  display: block;
 }
 
-.rs-brand span span {
-  color: #c084fc;
+.rs-brand-text {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  color: #f1f1f5;
+}
+
+.rs-brand-text span {
+  color: #a855f7;
 }
 
 .rs-nav-heading {
@@ -96,9 +96,9 @@
 }
 
 .rs-nav-item.active {
-  background: linear-gradient(90deg, rgba(139, 115, 168, 0.32) 0%, rgba(139, 115, 168, 0.06) 80%, transparent 100%);
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.26) 0%, rgba(168, 85, 247, 0.05) 85%, transparent 100%);
   color: #ffffff;
-  border-left: 2px solid #c084fc;
+  border-left: 2px solid #a855f7;
 }
 
 .rs-nav-icon {
@@ -135,7 +135,7 @@
 /* MAIN AREA */
 .rs-main {
   flex: 1;
-  background-color: #121017;
+  background-color: #111016;
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 26px;
   padding: 26px 30px;
@@ -213,7 +213,7 @@
 }
 
 .rs-icon-circle:hover {
-  border-color: rgba(192, 132, 252, 0.4);
+  border-color: rgba(168, 85, 247, 0.45);
   color: #fff;
 }
 
@@ -224,7 +224,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #c084fc;
+  background: #a855f7;
 }
 
 .rs-user-pill {
@@ -239,12 +239,20 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #a855f7, #ec4899);
+  background: linear-gradient(135deg, #9333ea, #ec4899);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
   font-size: 14px;
+}
+
+.rs-avatar-image {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 
 .rs-user-meta {
@@ -262,7 +270,7 @@
   color: #8e8a9e;
 }
 
-/* SUBBAR (PILL TABS + SEARCH) */
+/* SUBBAR (PILL TABS + SEARCH + NEW REPO BUTTON) */
 .rs-subbar {
   display: flex;
   justify-content: space-between;
@@ -293,9 +301,16 @@
 }
 
 .rs-pill-tab.active {
-  background: linear-gradient(180deg, #6e5988 0%, #463759 100%);
+  background: linear-gradient(180deg, #9333ea 0%, #6b21a8 100%);
   color: #fff;
-  box-shadow: 0 2px 12px rgba(168, 85, 247, 0.28);
+  box-shadow: 0 2px 14px rgba(168, 85, 247, 0.35);
+}
+
+.rs-subbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .rs-search-pill {
@@ -324,16 +339,16 @@
   width: 100%;
 }
 
-/* BENTO GRID */
-.rs-bento-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+.rs-new-repo-btn {
+  width: auto !important;
+  padding: 10px 18px;
+  white-space: nowrap;
 }
 
-.rs-bento-col {
-  display: flex;
-  flex-direction: column;
+/* BENTO GRID (2 COLUMNS) */
+.rs-bento-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
   gap: 18px;
 }
 
@@ -344,66 +359,13 @@
   padding: 20px;
 }
 
-/* SCORE CARD */
-.rs-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-}
-
-.rs-card-label {
-  font-size: 13px;
-  color: #a39eb5;
-}
-
 .rs-pill-badge {
   background: #191622;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(168, 85, 247, 0.28);
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 11px;
   color: #d8b4fe;
-}
-
-.rs-score-value {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.rs-score-value h2 {
-  font-size: 28px;
-  font-weight: 700;
-}
-
-.rs-trend-up {
-  font-size: 12px;
-  color: #34d399;
-}
-
-/* PURPLE GLOW ACTION CARD */
-.rs-glow-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: linear-gradient(180deg, #15121d 0%, #241b33 65%, #46325e 100%);
-  border: 1px solid rgba(192, 132, 252, 0.25);
-  box-shadow: inset 0 -20px 40px rgba(168, 85, 247, 0.15);
-}
-
-.rs-glow-card h3 {
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.rs-glow-card p {
-  font-size: 12.5px;
-  color: #cfc8dc;
-  line-height: 1.5;
-  margin-bottom: 18px;
 }
 
 .rs-glow-button {
@@ -411,12 +373,12 @@
   padding: 11px 18px;
   border-radius: 999px;
   border: none;
-  background: linear-gradient(90deg, #947ab3 0%, #715791 100%);
+  background: linear-gradient(90deg, #9333ea 0%, #a855f7 100%);
   color: #fff;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  box-shadow: 0 4px 20px rgba(148, 122, 179, 0.35);
+  box-shadow: 0 4px 20px rgba(168, 85, 247, 0.35);
   transition: 0.2s;
 }
 
@@ -444,6 +406,13 @@
   font-weight: 600;
 }
 
+.rs-metrics-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .rs-filter-pills {
   display: flex;
   gap: 6px;
@@ -460,7 +429,7 @@
 .rs-filter-pills span.active {
   background: rgba(168, 85, 247, 0.2);
   color: #e9d5ff;
-  border: 1px solid rgba(192, 132, 252, 0.3);
+  border: 1px solid rgba(168, 85, 247, 0.35);
 }
 
 .rs-repo-items {
@@ -481,7 +450,7 @@
 }
 
 .rs-watchlist-item:hover {
-  border-color: rgba(192, 132, 252, 0.35);
+  border-color: rgba(168, 85, 247, 0.4);
 }
 
 .rs-watchlist-left {
@@ -495,14 +464,15 @@
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #d8b4fe;
   font-size: 11px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .rs-watchlist-left strong {
@@ -547,7 +517,7 @@
 }
 
 .rs-add-dashed:hover {
-  border-color: #c084fc;
+  border-color: #a855f7;
   color: #fff;
 }
 
@@ -582,6 +552,12 @@
   border-radius: 999px;
   font-size: 11px;
   cursor: pointer;
+  transition: 0.2s;
+}
+
+.rs-see-all-pill:hover {
+  border-color: rgba(168, 85, 247, 0.45);
+  color: #fff;
 }
 
 .rs-metrics-grid {
@@ -660,7 +636,7 @@
 }
 
 .rs-time-pills button.active {
-  background: #3d2e52;
+  background: rgba(168, 85, 247, 0.25);
   color: #e9d5ff;
 }
 
@@ -681,7 +657,7 @@
   left: 60%;
   transform: translateX(-50%);
   background: #1d1826;
-  border: 1px solid rgba(192, 132, 252, 0.35);
+  border: 1px solid rgba(168, 85, 247, 0.4);
   border-radius: 12px;
   padding: 8px 12px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
@@ -787,6 +763,26 @@
   margin-top: 8px;
 }
 
+.rs-mini-empty {
+  text-align: center;
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #8e8a9e;
+  font-size: 13px;
+}
+
+.rs-mini-empty .rs-glow-button {
+  width: auto;
+}
+
+.rs-muted-text {
+  color: #8e8a9e;
+  font-size: 13px;
+}
+
 .rs-health-circle {
   width: 96px;
   height: 96px;
@@ -810,7 +806,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #a855f7, #ec4899);
+  background: linear-gradient(135deg, #9333ea, #ec4899);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -833,7 +829,7 @@
 
 .rs-modal {
   background: #14111c;
-  border: 1px solid rgba(192, 132, 252, 0.25);
+  border: 1px solid rgba(168, 85, 247, 0.35);
   border-radius: 24px;
   padding: 26px;
   width: 100%;
@@ -890,7 +886,7 @@
 .rs-form-label input:focus,
 .rs-form-label textarea:focus,
 .rs-form-label select:focus {
-  border-color: #c084fc;
+  border-color: #a855f7;
 }
 
 .rs-visibility-options {
@@ -913,8 +909,8 @@
 }
 
 .rs-visibility-option.selected {
-  border-color: #c084fc;
-  background: rgba(168, 85, 247, 0.12);
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.14);
 }
 
 .rs-visibility-option small {
@@ -945,7 +941,7 @@
 
 .rs-toast {
   background: rgba(168, 85, 247, 0.2);
-  border: 1px solid rgba(192, 132, 252, 0.4);
+  border: 1px solid rgba(168, 85, 247, 0.45);
   color: #f3e8ff;
   padding: 10px 16px;
   border-radius: 14px;
@@ -970,60 +966,372 @@
 }
 
 .rs-footer b {
-  color: #c084fc;
+  color: #a855f7;
 }
 
-/* RESPONSIVE */
-@media (max-width: 1100px) {
+/* ========================================
+   RESPONSIVE DESIGN - TABLET
+======================================== */
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .rs-app {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .rs-sidebar {
+    width: 205px;
+    padding: 18px 12px;
+  }
+
+  .rs-main {
+    padding: 22px 18px;
+  }
+
   .rs-bento-grid {
     grid-template-columns: 1fr;
   }
+
+  .rs-watchlist-card,
+  .rs-metrics-card {
+    min-width: 0;
+  }
+
+  .rs-topbar {
+    align-items: flex-start;
+  }
+
+  .rs-search-pill {
+    width: 260px;
+  }
 }
+
+/* ========================================
+   RESPONSIVE DESIGN - MOBILE
+======================================== */
 
 @media (max-width: 768px) {
   .rs-app {
     flex-direction: column;
+    padding: 8px;
+    gap: 10px;
   }
+
   .rs-sidebar {
     width: 100%;
+    padding: 14px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+
+  .rs-sidebar-top {
+    width: 100%;
+  }
+
+  .rs-brand {
+    margin-bottom: 14px;
+  }
+
+  .rs-nav-heading {
+    margin-bottom: 8px;
+  }
+
+  .rs-navigation {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 7px;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+  }
+
+  .rs-nav-item {
+    width: auto;
+    min-width: max-content;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+
+  .rs-nav-item.active {
+    border-left: none;
+    border-bottom: 2px solid #a855f7;
+  }
+
+  .rs-sidebar-bottom {
+    padding-top: 8px;
+  }
+
+  .rs-logout {
+    justify-content: center;
+  }
+
+  .rs-main {
+    width: 100%;
+    padding: 18px 12px;
+    border-radius: 18px;
+    gap: 16px;
+  }
+
+  .rs-topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .rs-welcome-header h1 {
+    font-size: 21px;
+  }
+
+  .rs-topbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .rs-user-pill {
+    margin-left: auto;
+  }
+
+  .rs-user-meta strong {
+    font-size: 12px;
+  }
+
+  .rs-user-meta span {
+    max-width: 140px;
+    overflow-wrap: anywhere;
+  }
+
+  .rs-subbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rs-pill-tabs {
+    width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+
+  .rs-pill-tab {
+    white-space: nowrap;
+    padding: 8px 14px;
+  }
+
+  .rs-subbar-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rs-search-pill {
+    width: 100%;
+  }
+
+  .rs-new-repo-btn {
+    width: 100% !important;
+  }
+
+  .rs-bento-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .rs-card {
+    padding: 16px;
+    border-radius: 18px;
+    min-width: 0;
+  }
+
+  .rs-watchlist-item {
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .rs-watchlist-left {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .rs-watchlist-left > div:last-child {
+    min-width: 0;
+  }
+
+  .rs-watchlist-left strong,
+  .rs-watchlist-left span {
+    overflow-wrap: anywhere;
+  }
+
+  .rs-watchlist-right {
+    flex-shrink: 0;
+  }
+
+  .rs-vis-tag {
+    font-size: 10px;
+  }
+
+  .rs-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rs-metric-box {
+    padding: 11px;
+    min-width: 0;
+  }
+
+  .rs-metric-box strong {
+    font-size: 18px;
+  }
+
+  .rs-metric-bottom {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .rs-card-header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .rs-time-pills {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .rs-time-pills button {
+    padding: 6px 9px;
+    white-space: nowrap;
+  }
+
+  .rs-chart-tooltip {
+    left: 55%;
+    max-width: 75%;
+  }
+
+  .rs-chart-tooltip strong {
+    font-size: 10px;
+  }
+
+  .rs-subpage-panel .rs-card-header {
+    align-items: flex-start;
+  }
+
+  .rs-subpage-panel .rs-glow-button {
+    width: 100%;
+  }
+
+  .rs-empty-state {
+    padding: 30px 10px;
+  }
+
+  .rs-settings-content {
+    width: 100%;
+  }
+
+  .rs-modal-overlay {
+    padding: 12px;
+    align-items: center;
+  }
+
+  .rs-modal {
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+
+  .rs-visibility-options {
+    grid-template-columns: 1fr;
+  }
+
+  .rs-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .rs-modal-actions button {
+    width: 100% !important;
+  }
+
+  .rs-footer {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
   }
 }
 
-.rs-brand {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: transparent;
-  border: none;
-  padding: 4px 10px;
-  margin-bottom: 28px;
-  cursor: pointer;
-}
+/* ========================================
+   RESPONSIVE DESIGN - SMALL MOBILE
+======================================== */
 
-.rs-brand-logo {
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-  display: block;
-}
+@media (max-width: 480px) {
+  .rs-main {
+    padding: 14px 9px;
+  }
 
-.rs-brand-text {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  color: #f1f1f5;
-}
+  .rs-welcome-header h1 {
+    font-size: 19px;
+  }
 
-.rs-brand-text span {
-  color: #8757ff;
-}
+  .rs-secure {
+    font-size: 10px;
+    padding: 7px 10px;
+  }
 
-/* Profile Avatar Image */
-.rs-avatar-image {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  display: block;
+  .rs-user-meta {
+    display: none;
+  }
+
+  .rs-card {
+    padding: 13px;
+  }
+
+  .rs-card-header h3 {
+    font-size: 14px;
+  }
+
+  .rs-watchlist-item {
+    align-items: flex-start;
+  }
+
+  .rs-watchlist-left {
+    gap: 8px;
+  }
+
+  .rs-watchlist-left span {
+    font-size: 10px;
+  }
+
+  .rs-lang-badge {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+  }
+
+  .rs-metrics-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .rs-metric-box {
+    padding: 9px;
+  }
+
+  .rs-metric-name {
+    font-size: 9px;
+  }
+
+  .rs-chart-tooltip {
+    padding: 6px 8px;
+  }
+
+  .rs-chart-tooltip span {
+    font-size: 8px;
+  }
+
+  .rs-chart-tooltip strong {
+    font-size: 9px;
+  }
+
+  .rs-modal-heading h2 {
+    font-size: 20px;
+  }
 }

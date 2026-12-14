@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
 import "./auth.css";
 import logo from "../assets/Logo.png";
+import coderIllustration from "../assets/coder-illustration.png";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -14,11 +15,43 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
+  // Validate Email
+  const validateEmail = () => {
+    const trimmedEmail = email.trim();
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!trimmedEmail) {
+      setError("Please enter your email address.");
+      return false;
+    }
+
+    if (!emailPattern.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return false;
+    }
+
+    return true;
+  };
+
+  // Login with Email and Password
   const login = async (e) => {
     e.preventDefault();
     setError("");
+    setSuccess("");
+
+    if (!validateEmail()) {
+      return;
+    }
+
+    if (!password) {
+      setError("Please enter your password.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -28,20 +61,35 @@ export default function Login() {
       });
 
       if (error) {
-        setError(error.message);
+        if (
+          error.message.toLowerCase().includes("invalid login credentials")
+        ) {
+          setError("Incorrect email or password. Please try again.");
+        } else if (
+          error.message.toLowerCase().includes("email not confirmed")
+        ) {
+          setError("Please confirm your email before signing in.");
+        } else {
+          setError(error.message);
+        }
+
         return;
       }
 
       navigate("/dashboard");
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(
+        err.message || "Unable to connect to the server. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  // Login with Google
   const googleLogin = async () => {
     setError("");
+    setSuccess("");
     setGoogleLoading(true);
 
     try {
@@ -59,19 +107,26 @@ export default function Login() {
         setError(error.message);
         setGoogleLoading(false);
       }
-    } catch {
-      setError("Google sign-in failed. Please try again.");
+    } catch (err) {
+      setError(
+        err.message || "Google sign-in failed. Please try again."
+      );
       setGoogleLoading(false);
     }
   };
 
+  // Send Password Reset Email
   const forgotPassword = async () => {
     setError("");
+    setSuccess("");
 
-    if (!email.trim()) {
-      setError("Enter your email address first.");
+    if (!validateEmail()) {
       return;
     }
+
+    setResetLoading(true);
+
+    console.log("Reset Redirect URL:", window.location.origin + "/reset-password");
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(
@@ -84,17 +139,22 @@ export default function Login() {
       if (error) {
         setError(error.message);
       } else {
-        setError(
+        setSuccess(
           "If the email is registered, a password reset link will be sent."
         );
       }
-    } catch {
-      setError("Unable to send the reset email. Please try again.");
+    } catch (err) {
+      setError(
+        err.message || "Unable to send the reset email. Please try again."
+      );
+    } finally {
+      setResetLoading(false);
     }
   };
 
   return (
     <main className="rs-auth">
+      {/* LEFT SIDE */}
       <section className="rs-visual">
         <Link to="/" className="rs-logo">
           <img src={logo} alt="RepoSphere Logo" className="rs-brand-icon" />
@@ -134,10 +194,11 @@ export default function Login() {
             </div>
           </div>
 
+          {/* CODING PERSON IMAGE */}
           <div className="rs-coder-art-wrap">
             <img
               className="rs-coder-art"
-              src="/src/assets/coder-illustration.png"
+              src={coderIllustration}
               alt="Developer coding on a laptop"
             />
           </div>
@@ -154,6 +215,7 @@ export default function Login() {
         </footer>
       </section>
 
+      {/* RIGHT SIDE */}
       <section className="rs-form-side">
         <div className="rs-login-panel">
           <div className="rs-panel-header">
@@ -173,11 +235,12 @@ export default function Login() {
             <p>Enter your details to access your account</p>
           </header>
 
+          {/* GOOGLE LOGIN */}
           <div className="rs-oauth">
             <button
               type="button"
               onClick={googleLogin}
-              disabled={googleLoading}
+              disabled={googleLoading || loading || resetLoading}
             >
               <svg className="rs-google-icon" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.8 6-15Z" />
@@ -185,6 +248,7 @@ export default function Login() {
                 <path fill="#FBBC05" d="M12.8 27.8a12 12 0 0 1 0-7.6v-5.3H5.9a20 20 0 0 0 0 18.2l6.9-5.3Z" />
                 <path fill="#EA4335" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8A19.4 19.4 0 0 0 24 4 20 20 0 0 0 5.9 14.9l6.9 5.3c1.6-4.7 6-8.1 11.2-8.1Z" />
               </svg>
+
               {googleLoading ? "Connecting to Google..." : "Continue with Google"}
             </button>
           </div>
@@ -195,6 +259,7 @@ export default function Login() {
             <span />
           </div>
 
+          {/* LOGIN FORM */}
           <form className="rs-login-form" onSubmit={login}>
             <label htmlFor="login-email">Email address</label>
 
@@ -247,8 +312,9 @@ export default function Login() {
                 type="button"
                 className="rs-forgot"
                 onClick={forgotPassword}
+                disabled={resetLoading || loading || googleLoading}
               >
-                Forgot password?
+                {resetLoading ? "Sending..." : "Forgot password?"}
               </button>
             </div>
 
@@ -258,10 +324,16 @@ export default function Login() {
               </div>
             )}
 
+            {success && (
+              <div className="rs-login-success" role="status">
+                {success}
+              </div>
+            )}
+
             <button
               className="rs-login-submit"
               type="submit"
-              disabled={loading}
+              disabled={loading || googleLoading || resetLoading}
             >
               {loading ? "Signing in..." : "Sign In"}
               {!loading && <span>→</span>}
