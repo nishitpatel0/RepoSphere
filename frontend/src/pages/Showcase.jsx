@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
 import "./Showcase.css";
 
-const API_URL = "https://hurricane-session-processors-elite.trycloudflare.com/api/repositories";
+const API_URL = "https://reposphere-backend.onrender.com](https://reposphere-backend.onrender.com/api/repositories";
 
 export default function Showcase() {
   const navigate = useNavigate();
