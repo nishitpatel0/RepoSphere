@@ -5,38 +5,40 @@ const Commit = require("../models/Commit");
 
 const router = express.Router();
 
-const sendInviteEmailViaResend = async ({
+const sendInviteEmailViaBrevo = async ({
   to,
   replyTo,
   subject,
   html,
 }) => {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new Error("Server missing RESEND_API_KEY in environment variables");
+  const apiKey = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.SENDER_EMAIL;
+
+  if (!apiKey || !senderEmail) {
+    throw new Error(
+      "Server missing BREVO_API_KEY or SENDER_EMAIL in environment variables"
+    );
   }
 
-  const fromEmail =
-    process.env.RESEND_FROM_EMAIL || "RepoSphere <onboarding@resend.dev>";
-
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      "api-key": apiKey,
       "Content-Type": "application/json",
+      Accept: "application/json",
     },
     body: JSON.stringify({
-      from: fromEmail,
-      to: [to],
-      reply_to: replyTo || undefined,
+      sender: { name: "RepoSphere Workspace", email: senderEmail },
+      to: [{ email: to }],
+      replyTo: replyTo ? { email: replyTo } : undefined,
       subject,
-      html,
+      htmlContent: html,
     }),
   });
 
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.message || "Failed to send email via Resend");
+    throw new Error(data.message || "Failed to send email via Brevo");
   }
   return data;
 };
@@ -551,9 +553,10 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       return res.status(400).json({ message: "Invalid repository ID" });
     }
 
-    if (!process.env.RESEND_API_KEY) {
+    if (!process.env.BREVO_API_KEY || !process.env.SENDER_EMAIL) {
       return res.status(500).json({
-        message: "Server missing RESEND_API_KEY in environment variables",
+        message:
+          "Server missing BREVO_API_KEY or SENDER_EMAIL in environment variables",
       });
     }
 
@@ -628,7 +631,7 @@ router.post("/:id/collaborators/invite", async (req, res) => {
         repository._id
       }/collaborators/accept-via-mail?email=${encodeURIComponent(targetEmail)}`;
 
-      await sendInviteEmailViaResend({
+      await sendInviteEmailViaBrevo({
         to: targetEmail,
         replyTo: ownerEmail,
         subject: `${ownerName || "A developer"} invited you to collaborate on "${
@@ -683,7 +686,7 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       repository,
     });
   } catch (error) {
-    console.error("Resend invite error:", error);
+    console.error("Brevo invite error:", error);
     return res.status(500).json({
       message: error.message || "Failed to send invitation email",
     });
