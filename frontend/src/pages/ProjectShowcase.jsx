@@ -15,7 +15,7 @@ function ProjectShowcase() {
   const [activeTab, setActiveTab] = useState("Explore Projects");
   const [notice, setNotice] = useState("");
 
-const API_URL = "https://reposphere-backend.onrender.com/api";
+const API_URL = "https://reposphere-backend-hka2.onrender.com/api";
 
   useEffect(() => {
     loadShowcase();

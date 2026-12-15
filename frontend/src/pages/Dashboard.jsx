@@ -4,7 +4,7 @@ import { supabase } from "../supabase";
 import logo from "../assets/Logo.png";
 import "./Dashboard.css";
 
-const API_URL = "https://reposphere-backend.onrender.com/api";
+const API_URL = "https://reposphere-backend-hka2.onrender.com/api";
 
 const navigation = [
   { name: "Dashboard", icon: "⌂" },

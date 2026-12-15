@@ -11,7 +11,7 @@ import logo from "../assets/Logo.png";
 import "./RepositoryOverview.css";
 
 const MAX_CONTENT_SIZE = 1048576;
-const API_URL = "https://reposphere-backend.onrender.com/api";
+const API_URL = "https://reposphere-backend-hka2.onrender.com/api";
 
 const navigation = [
   { name: "Dashboard", icon: "⌂", path: "/dashboard" },
