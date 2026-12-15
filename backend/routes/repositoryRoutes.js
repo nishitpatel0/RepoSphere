@@ -530,12 +530,6 @@ router.post("/:id/collaborators/invite", async (req, res) => {
     }
 
     const transporter = getMailTransporter();
-    if (!transporter) {
-      return res.status(500).json({
-        message:
-          "Server missing EMAIL_USER or EMAIL_PASS (Gmail App Password) in .env",
-      });
-    }
 
     const { emails, email, ownerId, ownerName, ownerEmail } = req.body;
 
@@ -587,11 +581,12 @@ router.post("/:id/collaborators/invite", async (req, res) => {
     }
 
     const backendBase = (
-      process.env.BACKEND_URL || "http://localhost:5000"
+      process.env.BACKEND_URL || "https://reposphere-backend-hka2.onrender.com"
     ).replace(/\/$/, "");
 
     const sentList = [];
     const skippedList = [];
+    const mailTasks = [];
 
     for (const targetEmail of uniqueEmails) {
       const alreadyExists = repository.collaborators.some(
@@ -608,37 +603,6 @@ router.post("/:id/collaborators/invite", async (req, res) => {
         repository._id
       }/collaborators/accept-via-mail?email=${encodeURIComponent(targetEmail)}`;
 
-      await transporter.sendMail({
-        from: `"RepoSphere Workspace" <${process.env.EMAIL_USER}>`,
-        replyTo: ownerEmail || process.env.EMAIL_USER,
-        to: targetEmail,
-        subject: `${ownerName || "A developer"} invited you to collaborate on "${
-          repository.name
-        }"`,
-        html: `
-          <div style="font-family:Arial,sans-serif;background:#0d0b14;color:#f4f4f6;padding:28px;border-radius:14px;max-width:520px;margin:auto;border:1px solid #2e244d;">
-            <h2 style="color:#c084fc;margin-top:0;">RepoSphere Collaboration Invite</h2>
-            <p style="font-size:14px;line-height:1.6;color:#d4d0e0;">
-              <strong>${ownerName || "Repository Owner"}</strong> has invited you to collaborate on
-              <strong style="color:#ffffff;">${repository.name}</strong> (${
-          repository.language || "Project"
-        }).
-            </p>
-            <p style="font-size:13px;color:#9e99b0;">
-              Click the button below on your Mobile or PC to review and accept the invitation.
-            </p>
-            <div style="margin:26px 0;">
-              <a href="${acceptLink}" style="background:#9333ea;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:bold;display:inline-block;">
-                Open Collaboration Invitation
-              </a>
-            </div>
-            <p style="font-size:11px;color:#7a758c;word-break:break-all;">
-              Or copy this link into your browser:<br/>${acceptLink}
-            </p>
-          </div>
-        `,
-      });
-
       repository.collaborators.push({
         userId: "",
         email: targetEmail,
@@ -648,14 +612,60 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       });
 
       sentList.push(targetEmail);
+
+      if (transporter) {
+        mailTasks.push(
+          transporter
+            .sendMail({
+              from: `"RepoSphere Workspace" <${process.env.EMAIL_USER}>`,
+              replyTo: ownerEmail || process.env.EMAIL_USER,
+              to: targetEmail,
+              subject: `${ownerName || "A developer"} invited you to collaborate on "${
+                repository.name
+              }"`,
+              html: `
+                <div style="font-family:Arial,sans-serif;background:#0d0b14;color:#f4f4f6;padding:28px;border-radius:14px;max-width:520px;margin:auto;border:1px solid #2e244d;">
+                  <h2 style="color:#c084fc;margin-top:0;">RepoSphere Collaboration Invite</h2>
+                  <p style="font-size:14px;line-height:1.6;color:#d4d0e0;">
+                    <strong>${ownerName || "Repository Owner"}</strong> has invited you to collaborate on
+                    <strong style="color:#ffffff;">${repository.name}</strong> (${
+                repository.language || "Project"
+              }).
+                  </p>
+                  <p style="font-size:13px;color:#9e99b0;">
+                    Click the button below on your Mobile or PC to review and accept the invitation.
+                  </p>
+                  <div style="margin:26px 0;">
+                    <a href="${acceptLink}" style="background:#9333ea;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:bold;display:inline-block;">
+                      Open Collaboration Invitation
+                    </a>
+                  </div>
+                  <p style="font-size:11px;color:#7a758c;word-break:break-all;">
+                    Or copy this link into your browser:<br/>${acceptLink}
+                  </p>
+                </div>
+              `,
+            })
+            .catch((err) => {
+              console.error(
+                `Background invite email failed for ${targetEmail}:`,
+                err.message
+              );
+            })
+        );
+      }
     }
 
     await repository.save();
 
+    if (mailTasks.length > 0) {
+      Promise.allSettled(mailTasks);
+    }
+
     return res.status(200).json({
       message:
         sentList.length > 0
-          ? `Invitation mail sent to: ${sentList.join(", ")}${
+          ? `Invitation sent to: ${sentList.join(", ")}${
               skippedList.length > 0
                 ? ` (Already invited: ${skippedList.join(", ")})`
                 : ""
@@ -664,9 +674,9 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       repository,
     });
   } catch (error) {
-    console.error("Gmail invite error:", error);
+    console.error("Collaborator invite error:", error);
     return res.status(500).json({
-      message: "Failed to send Gmail invitation",
+      message: "Failed to invite collaborator",
       error: error.message,
     });
   }
