@@ -1,22 +1,44 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const nodemailer = require("nodemailer");
 const Repository = require("../models/Repository");
 const Commit = require("../models/Commit");
 
 const router = express.Router();
 
-const getMailTransporter = () => {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    return null;
+const sendInviteEmailViaResend = async ({
+  to,
+  replyTo,
+  subject,
+  html,
+}) => {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("Server missing RESEND_API_KEY in environment variables");
   }
-  return nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
+
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL || "RepoSphere <onboarding@resend.dev>";
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
     },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [to],
+      reply_to: replyTo || undefined,
+      subject,
+      html,
+    }),
   });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.message || "Failed to send email via Resend");
+  }
+  return data;
 };
 
 const validateRepositoryData = (data, isUpdate = false) => {
@@ -529,7 +551,11 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       return res.status(400).json({ message: "Invalid repository ID" });
     }
 
-    const transporter = getMailTransporter();
+    if (!process.env.RESEND_API_KEY) {
+      return res.status(500).json({
+        message: "Server missing RESEND_API_KEY in environment variables",
+      });
+    }
 
     const { emails, email, ownerId, ownerName, ownerEmail } = req.body;
 
@@ -586,7 +612,6 @@ router.post("/:id/collaborators/invite", async (req, res) => {
 
     const sentList = [];
     const skippedList = [];
-    const mailTasks = [];
 
     for (const targetEmail of uniqueEmails) {
       const alreadyExists = repository.collaborators.some(
@@ -603,6 +628,36 @@ router.post("/:id/collaborators/invite", async (req, res) => {
         repository._id
       }/collaborators/accept-via-mail?email=${encodeURIComponent(targetEmail)}`;
 
+      await sendInviteEmailViaResend({
+        to: targetEmail,
+        replyTo: ownerEmail,
+        subject: `${ownerName || "A developer"} invited you to collaborate on "${
+          repository.name
+        }"`,
+        html: `
+          <div style="font-family:Arial,sans-serif;background:#0d0b14;color:#f4f4f6;padding:28px;border-radius:14px;max-width:520px;margin:auto;border:1px solid #2e244d;">
+            <h2 style="color:#c084fc;margin-top:0;">RepoSphere Collaboration Invite</h2>
+            <p style="font-size:14px;line-height:1.6;color:#d4d0e0;">
+              <strong>${ownerName || "Repository Owner"}</strong> has invited you to collaborate on
+              <strong style="color:#ffffff;">${repository.name}</strong> (${
+          repository.language || "Project"
+        }).
+            </p>
+            <p style="font-size:13px;color:#9e99b0;">
+              Click the button below on your Mobile or PC to review and accept the invitation.
+            </p>
+            <div style="margin:26px 0;">
+              <a href="${acceptLink}" style="background:#9333ea;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:bold;display:inline-block;">
+                Open Collaboration Invitation
+              </a>
+            </div>
+            <p style="font-size:11px;color:#7a758c;word-break:break-all;">
+              Or copy this link into your browser:<br/>${acceptLink}
+            </p>
+          </div>
+        `,
+      });
+
       repository.collaborators.push({
         userId: "",
         email: targetEmail,
@@ -612,60 +667,14 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       });
 
       sentList.push(targetEmail);
-
-      if (transporter) {
-        mailTasks.push(
-          transporter
-            .sendMail({
-              from: `"RepoSphere Workspace" <${process.env.EMAIL_USER}>`,
-              replyTo: ownerEmail || process.env.EMAIL_USER,
-              to: targetEmail,
-              subject: `${ownerName || "A developer"} invited you to collaborate on "${
-                repository.name
-              }"`,
-              html: `
-                <div style="font-family:Arial,sans-serif;background:#0d0b14;color:#f4f4f6;padding:28px;border-radius:14px;max-width:520px;margin:auto;border:1px solid #2e244d;">
-                  <h2 style="color:#c084fc;margin-top:0;">RepoSphere Collaboration Invite</h2>
-                  <p style="font-size:14px;line-height:1.6;color:#d4d0e0;">
-                    <strong>${ownerName || "Repository Owner"}</strong> has invited you to collaborate on
-                    <strong style="color:#ffffff;">${repository.name}</strong> (${
-                repository.language || "Project"
-              }).
-                  </p>
-                  <p style="font-size:13px;color:#9e99b0;">
-                    Click the button below on your Mobile or PC to review and accept the invitation.
-                  </p>
-                  <div style="margin:26px 0;">
-                    <a href="${acceptLink}" style="background:#9333ea;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-weight:bold;display:inline-block;">
-                      Open Collaboration Invitation
-                    </a>
-                  </div>
-                  <p style="font-size:11px;color:#7a758c;word-break:break-all;">
-                    Or copy this link into your browser:<br/>${acceptLink}
-                  </p>
-                </div>
-              `,
-            })
-            .catch((err) => {
-              console.error(
-                `Background invite email failed for ${targetEmail}:`,
-                err.message
-              );
-            })
-        );
-      }
     }
 
     await repository.save();
 
-    if (mailTasks.length > 0) {
-      Promise.allSettled(mailTasks);
-    }
-
     return res.status(200).json({
       message:
         sentList.length > 0
-          ? `Invitation sent to: ${sentList.join(", ")}${
+          ? `Invitation mail sent to: ${sentList.join(", ")}${
               skippedList.length > 0
                 ? ` (Already invited: ${skippedList.join(", ")})`
                 : ""
@@ -674,10 +683,9 @@ router.post("/:id/collaborators/invite", async (req, res) => {
       repository,
     });
   } catch (error) {
-    console.error("Collaborator invite error:", error);
+    console.error("Resend invite error:", error);
     return res.status(500).json({
-      message: "Failed to invite collaborator",
-      error: error.message,
+      message: error.message || "Failed to send invitation email",
     });
   }
 });
