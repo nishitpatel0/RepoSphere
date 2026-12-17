@@ -71,6 +71,7 @@ export default function RepositoryOverview() {
     if (tab === "commits") return "Commits";
     if (tab === "branches") return "Branches";
     if (tab === "collaborators") return "Collaborators";
+    if (tab === "pending") return "Pending Approvals";
     if (tab === "settings") return "Settings";
     return "Overview";
   };
@@ -83,6 +84,9 @@ export default function RepositoryOverview() {
   const [showcaseLoading, setShowcaseLoading] = useState(false);
 
   const [files, setFiles] = useState([]);
+  const [pendingFiles, setPendingFiles] = useState([]);
+  const [selectedPendingFile, setSelectedPendingFile] = useState(null);
+  const [pendingActionLoading, setPendingActionLoading] = useState("");
   const [fileSearch, setFileSearch] = useState("");
   const [fileSort, setFileSort] = useState("name");
   const [commits, setCommits] = useState([]);
@@ -134,6 +138,17 @@ export default function RepositoryOverview() {
 
   const syncStorageKey = `reposphere_synced_${id}_${currentUserId || "guest"}`;
 
+  const fetchPendingFiles = useCallback(async () => {
+    if (!id) return;
+    try {
+      const response = await fetch(`${API_URL}/repositories/${id}/pending-files`);
+      const data = await readApiResponse(response);
+      if (response.ok && Array.isArray(data.pendingFiles)) {
+        setPendingFiles(data.pendingFiles);
+      }
+    } catch {}
+  }, [id]);
+
   useEffect(() => {
     if (!id) return;
     const interval = setInterval(async () => {
@@ -148,11 +163,12 @@ export default function RepositoryOverview() {
             setHasNewRemoteChanges(true);
           }
         }
+        await fetchPendingFiles();
       } catch {}
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [id, lastSyncedCommitCount]);
+  }, [id, lastSyncedCommitCount, fetchPendingFiles]);
 
   useEffect(() => {
     if (!commitsLoading && lastSyncedCommitCount === null) {
@@ -205,6 +221,7 @@ export default function RepositoryOverview() {
       setCommits(latestCommits);
       setLastSyncedCommitCount(latestCommits.length);
       setHasNewRemoteChanges(false);
+      await fetchPendingFiles();
 
       const latestMsg = latestCommits[0]?.message
         ? ` ("${latestCommits[0].message}")`
@@ -315,6 +332,7 @@ export default function RepositoryOverview() {
     else if (tab === "commits") setActiveTab("Commits");
     else if (tab === "branches") setActiveTab("Branches");
     else if (tab === "collaborators") setActiveTab("Collaborators");
+    else if (tab === "pending") setActiveTab("Pending Approvals");
     else if (tab === "settings") setActiveTab("Settings");
     else if (location.state?.tab === "Files") setActiveTab("Files");
     else if (!tab) setActiveTab("Overview");
@@ -326,6 +344,7 @@ export default function RepositoryOverview() {
     else if (tab === "Commits") setSearchParams({ tab: "commits" });
     else if (tab === "Branches") setSearchParams({ tab: "branches" });
     else if (tab === "Collaborators") setSearchParams({ tab: "collaborators" });
+    else if (tab === "Pending Approvals") setSearchParams({ tab: "pending" });
     else if (tab === "Settings") setSearchParams({ tab: "settings" });
     else setSearchParams({});
   };
@@ -364,6 +383,9 @@ export default function RepositoryOverview() {
       }
 
       setRepository(data.repository);
+      if (Array.isArray(data.repository.pendingFiles)) {
+        setPendingFiles(data.repository.pendingFiles);
+      }
       setEditForm({
         name: data.repository.name || "",
         description: data.repository.description || "",
@@ -499,6 +521,10 @@ export default function RepositoryOverview() {
   useEffect(() => {
     fetchCommits();
   }, [fetchCommits]);
+
+  useEffect(() => {
+    fetchPendingFiles();
+  }, [fetchPendingFiles]);
 
   const handleToggleStar = async () => {
     if (!currentUserId || starLoading || !repository) return;
@@ -771,6 +797,85 @@ export default function RepositoryOverview() {
     }
   };
 
+  const handleRespondPendingFile = async (pendingFile, action) => {
+    if (!pendingFile || !isOwner) return;
+    try {
+      setPendingActionLoading(`${pendingFile._id}_${action}`);
+
+      const response = await fetch(
+        `${API_URL}/repositories/${id}/pending-files/${pendingFile._id}/respond`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ownerId: currentUserId, action }),
+        }
+      );
+
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to process pending file");
+      }
+
+      if (action === "confirm") {
+        const cleanPath =
+          pendingFile.path && pendingFile.path !== pendingFile.name
+            ? pendingFile.path
+            : "";
+
+        const fileRes = await fetch(`${API_URL}/files`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            repositoryId: id,
+            name: pendingFile.name,
+            path: cleanPath,
+            content: pendingFile.content || "",
+            language: "Plain Text",
+          }),
+        });
+
+        const fileData = await readApiResponse(fileRes);
+        const createdFileId = fileData.file?._id || fileData._id;
+
+        if (fileRes.ok && createdFileId) {
+          await fetch(`${API_URL}/commits`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repository: id,
+              message: `Approved file "${pendingFile.name}" from ${
+                pendingFile.uploadedByName || pendingFile.uploadedByEmail
+              }`,
+              author: currentUserId,
+              email: currentUser?.email,
+              username: displayName,
+              files: [createdFileId],
+            }),
+          });
+        }
+
+        await Promise.all([fetchFiles(true), fetchCommits(true)]);
+        showToast(
+          `Confirmed & added "${pendingFile.name}" to repository!`
+        );
+      } else {
+        showToast(`Rejected "${pendingFile.name}".`);
+      }
+
+      if (data.repository) {
+        setRepository(data.repository);
+        setPendingFiles(data.repository.pendingFiles || []);
+      } else {
+        await fetchPendingFiles();
+      }
+      setSelectedPendingFile(null);
+    } catch (err) {
+      showToast(getErrorMessage(err, "Action failed"), true);
+    } finally {
+      setPendingActionLoading("");
+    }
+  };
+
   const handleAddFile = async (e) => {
     e.preventDefault();
     setFileMessage("");
@@ -851,8 +956,48 @@ export default function RepositoryOverview() {
       return;
     }
 
+    const isOwnerUser = repository?.owner === currentUserId;
+
     try {
       setSavingFile(true);
+
+      if (!isOwnerUser) {
+        const uploadRes = await fetch(
+          `${API_URL}/repositories/${id}/files/upload`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: cleanName,
+              path: cleanPath,
+              content: fileContent,
+              userId: currentUserId,
+              userEmail: currentUser?.email || "",
+              userName: displayName,
+            }),
+          }
+        );
+
+        const uploadData = await readApiResponse(uploadRes);
+        if (!uploadRes.ok) {
+          throw new Error(uploadData.message || "Failed to submit file");
+        }
+
+        if (uploadData.repository) {
+          setRepository(uploadData.repository);
+          setPendingFiles(uploadData.repository.pendingFiles || []);
+        } else {
+          await fetchPendingFiles();
+        }
+
+        resetFileForm();
+        setShowAddFile(false);
+        setFileMessage(
+          "File submitted! Waiting for repository admin confirmation."
+        );
+        return;
+      }
+
       const response = await fetch(`${API_URL}/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1080,6 +1225,26 @@ export default function RepositoryOverview() {
   const cloneUrl = `${window.location.origin}/${repository.name}.git`;
   const isOwner = repository.owner === currentUserId;
 
+  const tabsList = [
+    { id: "Overview", label: "Overview" },
+    { id: "Files", label: `Files (${files.length})` },
+    { id: "Commits", label: `Commits (${commits.length})` },
+    { id: "Branches", label: `Branches (${branchesList.length})` },
+    {
+      id: "Collaborators",
+      label: `Collaborators (${collaboratorsList.length + 1})`,
+    },
+    ...(isOwner
+      ? [
+          {
+            id: "Pending Approvals",
+            label: `Pending Approvals (${pendingFiles.length})`,
+          },
+        ]
+      : []),
+    { id: "Settings", label: "Settings" },
+  ];
+
   return (
     <div className="repo-shell">
       <aside className="repo-sidebar">
@@ -1164,6 +1329,37 @@ export default function RepositoryOverview() {
         <main className="repo-main">
           {actionMessage && <div className="file-success">{actionMessage}</div>}
           {actionError && <div className="file-error">{actionError}</div>}
+
+          {isOwner && pendingFiles.length > 0 && (
+            <div
+              style={{
+                background: "rgba(168, 85, 247, 0.14)",
+                border: "1px solid #a855f7",
+                borderRadius: "12px",
+                padding: "12px 16px",
+                marginBottom: "16px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "12px",
+                flexWrap: "wrap",
+              }}
+            >
+              <span style={{ color: "#e9d5ff", fontSize: "14px" }}>
+                <strong>{pendingFiles.length}</strong>{" "}
+                {pendingFiles.length === 1
+                  ? "file uploaded by a collaborator is"
+                  : "files uploaded by collaborators are"}{" "}
+                waiting for your confirmation.
+              </span>
+              <button
+                className="rs-linear-btn"
+                onClick={() => handleTabChange("Pending Approvals")}
+              >
+                Review &amp; Confirm
+              </button>
+            </div>
+          )}
 
           <section className="repo-header-card">
             <div className="repo-header-top">
@@ -1305,17 +1501,7 @@ export default function RepositoryOverview() {
 
             <div className="repo-tabs-wrapper">
               <nav className="repo-tabs">
-                {[
-                  { id: "Overview", label: "Overview" },
-                  { id: "Files", label: `Files (${files.length})` },
-                  { id: "Commits", label: `Commits (${commits.length})` },
-                  { id: "Branches", label: `Branches (${branchesList.length})` },
-                  {
-                    id: "Collaborators",
-                    label: `Collaborators (${collaboratorsList.length + 1})`,
-                  },
-                  { id: "Settings", label: "Settings" },
-                ].map((tab) => (
+                {tabsList.map((tab) => (
                   <button
                     key={tab.id}
                     className={activeTab === tab.id ? "active" : ""}
@@ -1834,7 +2020,11 @@ export default function RepositoryOverview() {
                         gap: "10px",
                       }}
                     >
-                      <h3 style={{ margin: 0 }}>Create New File</h3>
+                      <h3 style={{ margin: 0 }}>
+                        {isOwner
+                          ? "Create New File"
+                          : "Upload File (Requires Admin Confirmation)"}
+                      </h3>
 
                       <label
                         className="rs-linear-btn"
@@ -1943,7 +2133,11 @@ export default function RepositoryOverview() {
                           savingFile || fileContentSize > MAX_CONTENT_SIZE
                         }
                       >
-                        {savingFile ? "Saving..." : "Create & Commit File"}
+                        {savingFile
+                          ? "Submitting..."
+                          : isOwner
+                            ? "Create & Commit File"
+                            : "Submit for Admin Confirmation"}
                       </button>
                     </div>
                   </form>
@@ -2356,6 +2550,115 @@ export default function RepositoryOverview() {
             </section>
           )}
 
+          {activeTab === "Pending Approvals" && isOwner && (
+            <section className="repo-panel">
+              <div className="repo-panel-heading">
+                <div>
+                  <h2>Pending File Approvals</h2>
+                  <p>
+                    Review files uploaded by collaborators before adding them to{" "}
+                    {repository.name}
+                  </p>
+                </div>
+                <span className="commit-count">
+                  {pendingFiles.length} Pending
+                </span>
+              </div>
+
+              {pendingFiles.length === 0 ? (
+                <div className="files-empty">
+                  <div className="empty-folder-icon">✅</div>
+                  <h3>No pending files</h3>
+                  <p>All collaborator uploads have been reviewed.</p>
+                </div>
+              ) : (
+                <div className="linear-files-table">
+                  <div className="linear-table-head">
+                    <span>File Name</span>
+                    <span>Uploaded By</span>
+                    <span>File Size</span>
+                    <span>Submitted</span>
+                    <span>Actions</span>
+                  </div>
+
+                  {pendingFiles.map((pFile) => (
+                    <div className="linear-table-row" key={pFile._id}>
+                      <div className="file-name-cell">
+                        <span className="file-type-icon doc">📄</span>
+                        <strong>
+                          {pFile.path && pFile.path !== pFile.name
+                            ? `${pFile.path}/${pFile.name}`
+                            : pFile.name}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <strong style={{ display: "block", fontSize: "13px" }}>
+                          {pFile.uploadedByName || "Collaborator"}
+                        </strong>
+                        <small style={{ color: "#8e8a9e", fontSize: "11px" }}>
+                          {pFile.uploadedByEmail}
+                        </small>
+                      </div>
+
+                      <span className="muted-cell">
+                        {formatFileSize(pFile.content)}
+                      </span>
+
+                      <span className="muted-cell">
+                        {formatTimeAgo(pFile.uploadedAt)}
+                      </span>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "6px",
+                          justifyContent: "flex-end",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="glass-btn"
+                          style={{ padding: "5px 10px", fontSize: "12px" }}
+                          onClick={() => setSelectedPendingFile(pFile)}
+                        >
+                          Preview
+                        </button>
+                        <button
+                          type="button"
+                          className="rs-linear-btn"
+                          style={{ padding: "5px 10px", fontSize: "12px" }}
+                          disabled={Boolean(pendingActionLoading)}
+                          onClick={() =>
+                            handleRespondPendingFile(pFile, "confirm")
+                          }
+                        >
+                          {pendingActionLoading === `${pFile._id}_confirm`
+                            ? "..."
+                            : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-danger"
+                          style={{ padding: "5px 10px", fontSize: "12px" }}
+                          disabled={Boolean(pendingActionLoading)}
+                          onClick={() =>
+                            handleRespondPendingFile(pFile, "reject")
+                          }
+                        >
+                          {pendingActionLoading === `${pFile._id}_reject`
+                            ? "..."
+                            : "Reject"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {activeTab === "Settings" && (
             <section className="repo-panel">
               <h2>Repository Settings</h2>
@@ -2439,6 +2742,79 @@ export default function RepositoryOverview() {
                 </div>
               </form>
             </section>
+          )}
+
+          {selectedPendingFile && (
+            <div
+              className="commit-modal-overlay"
+              onClick={() => setSelectedPendingFile(null)}
+            >
+              <div
+                className="commit-modal"
+                onClick={(e) => e.stopPropagation()}
+                style={{ maxWidth: "680px", width: "92%" }}
+              >
+                <div className="commit-modal-header">
+                  <div>
+                    <h2>{selectedPendingFile.name}</h2>
+                    <p>
+                      Uploaded by{" "}
+                      {selectedPendingFile.uploadedByName ||
+                        selectedPendingFile.uploadedByEmail}
+                    </p>
+                  </div>
+
+                  <button
+                    className="commit-modal-close"
+                    onClick={() => setSelectedPendingFile(null)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="commit-detail-box">
+                  <span className="commit-detail-label">File Preview</span>
+                  <pre
+                    className="readme-preview-box"
+                    style={{
+                      maxHeight: "340px",
+                      overflowY: "auto",
+                      marginTop: "8px",
+                    }}
+                  >
+                    {selectedPendingFile.content || "(Empty file)"}
+                  </pre>
+                </div>
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "10px",
+                    justifyContent: "flex-end",
+                    marginTop: "14px",
+                  }}
+                >
+                  <button
+                    className="btn-danger"
+                    disabled={Boolean(pendingActionLoading)}
+                    onClick={() =>
+                      handleRespondPendingFile(selectedPendingFile, "reject")
+                    }
+                  >
+                    Reject
+                  </button>
+                  <button
+                    className="rs-linear-btn"
+                    disabled={Boolean(pendingActionLoading)}
+                    onClick={() =>
+                      handleRespondPendingFile(selectedPendingFile, "confirm")
+                    }
+                  >
+                    Confirm &amp; Add to Repository
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           {selectedCommit && (
