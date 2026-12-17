@@ -547,6 +547,170 @@ router.delete("/:id/showcase", async (req, res) => {
   }
 });
 
+router.post("/:id/files/upload", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid repository ID" });
+    }
+
+    const { name, content, path, userId, userEmail, userName } = req.body;
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ message: "File name is required" });
+    }
+
+    const repository = await Repository.findById(req.params.id);
+    if (!repository) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+
+    const isOwner = String(repository.owner) === String(userId);
+    const cleanEmail = String(userEmail || "").trim().toLowerCase();
+    const isAcceptedCollab = (repository.collaborators || []).some(
+      (c) =>
+        c.status === "accepted" &&
+        ((c.email && c.email.toLowerCase() === cleanEmail) ||
+          (c.userId && userId && String(c.userId) === String(userId)))
+    );
+
+    if (!isOwner && !isAcceptedCollab) {
+      return res.status(403).json({ message: "No permission to upload files" });
+    }
+
+    if (isOwner) {
+      if (!Array.isArray(repository.files)) {
+        repository.files = [];
+      }
+      repository.files.push({
+        name: String(name).trim(),
+        content: content || "",
+        path: path || String(name).trim(),
+      });
+      await repository.save();
+      return res.status(200).json({
+        message: "File added to repository",
+        repository,
+      });
+    }
+
+    if (!Array.isArray(repository.pendingFiles)) {
+      repository.pendingFiles = [];
+    }
+
+    repository.pendingFiles.push({
+      name: String(name).trim(),
+      content: content || "",
+      path: path || String(name).trim(),
+      uploadedByEmail: cleanEmail,
+      uploadedByName: userName || cleanEmail.split("@")[0] || "Collaborator",
+      uploadedAt: new Date(),
+      status: "pending",
+    });
+
+    await repository.save();
+
+    return res.status(200).json({
+      message: "File uploaded! Waiting for admin confirmation.",
+      repository,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Failed to upload file",
+      error: error.message,
+    });
+  }
+});
+
+router.get("/:id/pending-files", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid repository ID" });
+    }
+
+    const repository = await Repository.findById(req.params.id);
+    if (!repository) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+
+    return res.status(200).json({
+      pendingFiles: repository.pendingFiles || [],
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Failed to fetch pending files",
+      error: error.message,
+    });
+  }
+});
+
+router.patch("/:id/pending-files/:fileId/respond", async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid repository ID" });
+    }
+
+    const { ownerId, action } = req.body;
+
+    if (!["confirm", "reject"].includes(action)) {
+      return res
+        .status(400)
+        .json({ message: "Action must be confirm or reject" });
+    }
+
+    const repository = await Repository.findById(req.params.id);
+    if (!repository) {
+      return res.status(404).json({ message: "Repository not found" });
+    }
+
+    if (String(repository.owner) !== String(ownerId)) {
+      return res
+        .status(403)
+        .json({ message: "Only admin/owner can confirm or reject files" });
+    }
+
+    if (!Array.isArray(repository.pendingFiles)) {
+      repository.pendingFiles = [];
+    }
+
+    const index = repository.pendingFiles.findIndex(
+      (f) => String(f._id) === String(req.params.fileId)
+    );
+
+    if (index === -1) {
+      return res.status(404).json({ message: "Pending file not found" });
+    }
+
+    const pendingFile = repository.pendingFiles[index];
+
+    if (action === "confirm") {
+      if (!Array.isArray(repository.files)) {
+        repository.files = [];
+      }
+      repository.files.push({
+        name: pendingFile.name,
+        content: pendingFile.content,
+        path: pendingFile.path,
+      });
+    }
+
+    repository.pendingFiles.splice(index, 1);
+    await repository.save();
+
+    return res.status(200).json({
+      message:
+        action === "confirm"
+          ? "File confirmed and added to repository!"
+          : "Pending file rejected and removed.",
+      repository,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Failed to process pending file",
+      error: error.message,
+    });
+  }
+});
+
 router.post("/:id/collaborators/invite", async (req, res) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
