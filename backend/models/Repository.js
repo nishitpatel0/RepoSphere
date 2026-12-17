@@ -31,9 +31,65 @@ const collaboratorSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const fileSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    content: {
+      type: String,
+      default: "",
+    },
+    path: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+  },
+  { _id: false }
+);
+
+const pendingFileSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: true,
+    trim: true,
+  },
+  content: {
+    type: String,
+    default: "",
+  },
+  path: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+  uploadedByEmail: {
+    type: String,
+    required: true,
+    trim: true,
+    lowercase: true,
+  },
+  uploadedByName: {
+    type: String,
+    default: "",
+    trim: true,
+  },
+  uploadedAt: {
+    type: Date,
+    default: Date.now,
+  },
+  status: {
+    type: String,
+    enum: ["pending", "approved", "rejected"],
+    default: "pending",
+  },
+});
+
 const repositorySchema = new mongoose.Schema(
   {
-    // Repository Name
     name: {
       type: String,
       required: [true, "Repository name is required"],
@@ -46,7 +102,6 @@ const repositorySchema = new mongoose.Schema(
       ],
     },
 
-    // Repository Description
     description: {
       type: String,
       default: "",
@@ -54,7 +109,6 @@ const repositorySchema = new mongoose.Schema(
       maxlength: [300, "Description cannot exceed 300 characters"],
     },
 
-    // Programming Language
     language: {
       type: String,
       default: "",
@@ -62,7 +116,6 @@ const repositorySchema = new mongoose.Schema(
       maxlength: [50, "Language cannot exceed 50 characters"],
     },
 
-    // Repository Visibility
     visibility: {
       type: String,
       enum: {
@@ -72,57 +125,58 @@ const repositorySchema = new mongoose.Schema(
       default: "Public",
     },
 
-    // Initialize README File
     initializeReadme: {
       type: Boolean,
       default: false,
     },
 
-    // Repository Owner
     owner: {
       type: String,
       required: [true, "Repository owner is required"],
       trim: true,
     },
 
-    // Repository Branches
     branches: {
       type: [String],
       default: ["main"],
     },
 
-    // Repository Collaborators & Pending Invites
     collaborators: {
       type: [collaboratorSchema],
       default: [],
     },
 
-    // Repository Stars
+    files: {
+      type: [fileSchema],
+      default: [],
+    },
+
+    pendingFiles: {
+      type: [pendingFileSchema],
+      default: [],
+    },
+
     stars: {
       type: [String],
       default: [],
     },
 
-    // Original Repository ID
     forkedFrom: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Repository",
       default: null,
     },
 
-    // Users Who Forked This Repository
     forks: {
       type: [String],
       default: [],
     },
 
-    // Student Project Showcase Status
     isShowcased: {
       type: Boolean,
       default: false,
     },
 
-    // Date When Repository Was Added to Showcase
     showcasedAt: {
       type: Date,
       default: null,
